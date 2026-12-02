@@ -5,7 +5,7 @@
 # Keycloak minor.
 
 # Theme build: keycloakify packages the Vite build into a jar with Maven.
-FROM node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS theme
+FROM node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS theme
 RUN apk add --no-cache maven openjdk21-jdk
 WORKDIR /theme
 

@@ -13,3 +13,18 @@ vulnerabilities:
       - pkg:golang/golang.org/x/net@v0.60.0
     statement: Compiled into Caddy 2.11.9, the latest release (web image). Take the Caddy release built with x/net 0.62.0.
     expired_at: 2027-01-15
+  - id: CVE-2026-119373
+    purls:
+      - pkg:rpm/redhat/sqlite-libs@3.34.1-11.el9_8?arch=x86_64&distro=redhat-9.9
+    statement: OS package in Keycloak 26.8.2's UBI image, the latest release, which has no package manager to upgrade it. Take the Keycloak release that ships sqlite-libs 3.34.1-12.el9_9.
+    expired_at: 2027-01-15
+  - id: CVE-2026-119379
+    purls:
+      - pkg:rpm/redhat/sqlite-libs@3.34.1-11.el9_8?arch=x86_64&distro=redhat-9.9
+    statement: OS package in Keycloak 26.8.2's UBI image, the latest release, which has no package manager to upgrade it. Take the Keycloak release that ships sqlite-libs 3.34.1-12.el9_9.
+    expired_at: 2027-01-15
+  - id: CVE-2026-119586
+    purls:
+      - pkg:rpm/redhat/sqlite-libs@3.34.1-11.el9_8?arch=x86_64&distro=redhat-9.9
+    statement: OS package in Keycloak 26.8.2's UBI image, the latest release, which has no package manager to upgrade it. Take the Keycloak release that ships sqlite-libs 3.34.1-12.el9_9.
+    expired_at: 2027-01-15

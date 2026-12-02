@@ -38,5 +38,6 @@ RUN git init -q /gosu && cd /gosu \
     && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/gosu .
 
 FROM postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
-RUN apk add --no-cache libsodium && apk upgrade --no-cache libxml2
+# Fixes Alpine has that the Postgres image isn't rebuilt with yet.
+RUN apk add --no-cache libsodium     && apk upgrade --no-cache libxml2 busybox busybox-binsh ssl_client libcrypto3 libssl3
 COPY --from=build /out/wal-g /out/gosu /usr/local/bin/
