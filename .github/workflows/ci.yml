@@ -143,7 +143,7 @@ jobs:
         run: |
           tag=$GITHUB_SHA
           [[ "${{ matrix.tag }}" == tree ]] && tag=$(git rev-parse "HEAD:${{ matrix.context }}")
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/awb-${{ matrix.name }}:$tag"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/waybill-${{ matrix.name }}:$tag"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
           docker build \
             --build-arg COMMIT="$GITHUB_SHA" \

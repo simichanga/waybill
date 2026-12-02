@@ -26,5 +26,5 @@ jobs:
           # Copies the manifest in the registry, no pull or push of layers.
           for name in app keycloak web; do
             docker buildx imagetools create \
-              -t "$registry/awb-$name:$version" "$registry/awb-$name:$GITHUB_SHA"
+              -t "$registry/waybill-$name:$version" "$registry/waybill-$name:$GITHUB_SHA"
           done

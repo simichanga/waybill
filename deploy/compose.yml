@@ -13,7 +13,7 @@ name: awb
 
 services:
   app:
-    image: ${AWB_REGISTRY:?}/awb-app:${AWB_VERSION:?}
+    image: ${AWB_REGISTRY:?}/waybill-app:${AWB_VERSION:?}
     # Unpublished: Tomcat trusts X-Forwarded-For from private ranges, Docker's gateway included.
     environment:
       # The image defaults to prod already; spelled out so this file can't be
@@ -75,7 +75,7 @@ services:
           memory: 2g
 
   web:
-    image: ${AWB_REGISTRY:?}/awb-web:${AWB_VERSION:?}
+    image: ${AWB_REGISTRY:?}/waybill-web:${AWB_VERSION:?}
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
       interval: 10s
@@ -88,7 +88,7 @@ services:
           memory: 32m
 
   keycloak:
-    image: ${AWB_REGISTRY:?}/awb-keycloak:${AWB_VERSION:?}
+    image: ${AWB_REGISTRY:?}/waybill-keycloak:${AWB_VERSION:?}
     # The image's own command: start --optimized.
     environment:
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
@@ -162,7 +162,7 @@ services:
     # postgres:18-alpine plus WAL-G (postgres/Dockerfile). Tagged by the git
     # tree of postgres/, which deploy.sh writes into the env file, so it only
     # restarts when that directory changed.
-    image: ${AWB_REGISTRY:?}/awb-postgres:${AWB_POSTGRES_VERSION:?}
+    image: ${AWB_REGISTRY:?}/waybill-postgres:${AWB_POSTGRES_VERSION:?}
     # Every finished WAL segment goes to the archive, and a segment is
     # finished at least every minute while anything is written: the RPO.
     command:

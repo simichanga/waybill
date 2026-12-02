@@ -318,10 +318,10 @@ registry name, tagged as CI would, and skip the pull:
 
 ```
 sha=$(git rev-parse HEAD)
-docker build --build-arg COMMIT=$sha -t ghcr.io/simichanga/awb-app:$sha backend
-docker build -t ghcr.io/simichanga/awb-keycloak:$sha keycloak
-docker build -t ghcr.io/simichanga/awb-web:$sha frontend
-docker build -t ghcr.io/simichanga/awb-postgres:$(git rev-parse HEAD:postgres) postgres
+docker build --build-arg COMMIT=$sha -t ghcr.io/simichanga/waybill-app:$sha backend
+docker build -t ghcr.io/simichanga/waybill-keycloak:$sha keycloak
+docker build -t ghcr.io/simichanga/waybill-web:$sha frontend
+docker build -t ghcr.io/simichanga/waybill-postgres:$(git rev-parse HEAD:postgres) postgres
 deploy/deploy.sh ~/awb-staging/staging.env awb-staging $sha --no-pull
 ```
 

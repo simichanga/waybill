@@ -688,12 +688,12 @@ picture.
   stays `0.0.1-SNAPSHOT`: a release is named by its image tag, not by
   the jar.
 - Images (increment 11): CI's `images` job builds the four that ship
-  (`awb-app`, `awb-keycloak`, `awb-web`, `awb-postgres`) after the jobs
+  (`waybill-app`, `waybill-keycloak`, `waybill-web`, `waybill-postgres`) after the jobs
   that test their contents pass, and pushes them to GHCR
   (`ghcr.io/simichanga/`) on master. GHCR because the repo is already on GitHub and the workflow's
   own token can push; an internal registry replaces it later.
   - Every image is tagged with the full commit SHA, nothing else, so a
-    tag always names exactly one build. `awb-postgres` is the exception,
+    tag always names exactly one build. `waybill-postgres` is the exception,
     tagged by its source tree ("Backups" below). A `vX.Y.Z` git tag runs
     `release.yml`, which adds `X.Y.Z` to the SHA images in the registry
     without rebuilding, so a release is the image CI tested. No `latest`:
@@ -905,7 +905,7 @@ picture.
     builds it from source on Alpine; moving the data directory to a
     Debian image would change the C library its text indexes were sorted
     with. Encrypted with libsodium, since the archive sits on a share.
-  - `awb-postgres` is tagged by the git tree of `postgres/`, not the
+  - `waybill-postgres` is tagged by the git tree of `postgres/`, not the
     commit, so a deploy restarts the database only when its image
     changed, and a rollback gets the image that version had. CI pushes a
     tree tag once and never overwrites it. The image rebuilds gosu with
