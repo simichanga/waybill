@@ -1,0 +1,81 @@
+name: Deploy
+
+# Staging gets every master commit whose CI run passed (CI pushed its images).
+# Production, a rollback, or any other version is a manual run with the
+# environment and version picked. Each runs on that environment's own
+# self-hosted runner, labelled with its name, which knows its env file and
+# compose project from its .env (docs/deployment.md, "Deploys"). Off unless
+# the repository variable DEPLOY_ENABLED is "true", so a fork or a copy with
+# no runners doesn't queue jobs that never start.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, production]
+        required: true
+      version:
+        description: "A full commit SHA from master, or a release X.Y.Z"
+        required: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' && (
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: [self-hosted, "${{ inputs.environment || 'staging' }}"]
+    # One deploy per environment at a time. A running one is never cancelled;
+    # a newer one waiting replaces an older one waiting.
+    concurrency:
+      group: deploy-${{ inputs.environment || 'staging' }}
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ inputs.version || github.event.workflow_run.head_sha }}
+    steps:
+      - name: Pick the commit
+        id: ref
+        shell: bash
+        run: |
+          # Its own Docker config, so the job's registry login never lands
+          # in the host user's credential store.
+          echo "DOCKER_CONFIG=$RUNNER_TEMP/docker" >> "$GITHUB_ENV"
+          if [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ref=refs/tags/v$VERSION" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=$VERSION" >> "$GITHUB_OUTPUT"
+          fi
+          [[ -n ${AWB_ENV_FILE:-} && -n ${AWB_PROJECT:-} ]] ||
+            { echo "AWB_ENV_FILE and AWB_PROJECT must be set in the runner's .env" >&2; exit 1; }
+
+      # Full history and tags: deploy.sh resolves vX.Y.Z and compares the
+      # mounted files with the last deployed commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          fetch-depth: 0
+
+      - name: Log in to GHCR
+        shell: bash
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      # A deploy after CI only moves forward; a manual one can go anywhere.
+      - name: Deploy
+        shell: bash
+        run: |
+          args=()
+          [[ $GITHUB_EVENT_NAME == workflow_run ]] && args+=(--forward-only)
+          bash deploy/deploy.sh "$AWB_ENV_FILE" "$AWB_PROJECT" "$VERSION" "${args[@]}"
+
+      - name: Log out
+        if: always()
+        shell: bash
+        run: docker logout ghcr.io || true

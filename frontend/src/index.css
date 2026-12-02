@@ -1,0 +1,389 @@
+:root {
+  --brand: #0f6b5a;
+  --brand-dark: #0a5144;
+  --ink: #14171f;
+  --muted: #5a6170;
+  --line: #c7ccd6;
+  --ground: #ffffff;
+  --panel: #f5f6f8;
+
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+h1 + .muted {
+  margin-top: 8px;
+}
+
+.small {
+  font-size: 14px;
+}
+
+.center {
+  text-align: center;
+}
+
+.mono {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+/* Buttons and button-styled links */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--brand-dark);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.button-light {
+  height: 40px;
+  padding: 0 16px;
+  background: #fff;
+  color: var(--brand);
+}
+
+.button-light:hover {
+  background: #ffe5ea;
+}
+
+.button-light:focus-visible {
+  outline-color: #fff;
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fdecef;
+  color: #8f0019;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.languages {
+  display: flex;
+  gap: 4px;
+}
+
+.languages button {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.languages button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.languages button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  flex: none;
+}
+
+.logo img {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.footer {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Signed out: brand panel + side */
+
+.split {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.brand {
+  flex: 1 1 420px;
+  background: var(--brand);
+  color: #fff;
+  padding: 40px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pitch {
+  margin-top: auto;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pitch h2 {
+  font-size: 38px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pitch p {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.side {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 24px;
+}
+
+.side-top {
+  align-self: flex-end;
+}
+
+.side-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+.stack {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* Signed in */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 24px;
+  background: var(--brand);
+}
+
+.topbar .logo {
+  font-size: 20px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar .languages button {
+  color: #fff;
+}
+
+.topbar .languages button[aria-pressed='true'] {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.topbar .languages button:focus-visible {
+  outline-color: #fff;
+}
+
+.content {
+  flex: 1;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 40px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #e3e6ec;
+  border-radius: 12px;
+  padding: 24px;
+}
+
+.card h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.card dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+  gap: 12px 24px;
+  font-size: 15px;
+}
+
+.card dt {
+  color: var(--muted);
+}
+
+.card dd {
+  margin: 0;
+}
+
+.app .footer {
+  padding: 20px 24px;
+}
+
+@media (max-width: 960px) {
+  .brand {
+    padding: 24px;
+  }
+
+  .brand .logo {
+    font-size: 22px;
+  }
+
+  .pitch {
+    margin-top: 0;
+  }
+
+  .pitch h2 {
+    font-size: 28px;
+  }
+}
+
+/* On a phone the brand panel shrinks to a slim logo bar so the content starts near the top. */
+@media (max-width: 640px) {
+  .split {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .brand {
+    flex: none;
+    padding: 14px 16px;
+  }
+
+  .brand .logo {
+    font-size: 18px;
+  }
+
+  .pitch {
+    display: none;
+  }
+
+  .side {
+    flex: 1;
+    padding: 8px 16px 20px;
+  }
+
+  .side-center {
+    align-items: flex-start;
+    padding: 16px 0 32px;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .topbar {
+    padding: 10px 16px;
+  }
+
+  .topbar .logo {
+    font-size: 18px;
+  }
+
+  .content {
+    padding: 24px 16px;
+  }
+
+  .card dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .card dd + dt {
+    margin-top: 12px;
+  }
+}

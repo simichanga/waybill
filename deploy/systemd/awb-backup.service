@@ -1,0 +1,10 @@
+# The nightly dump (docs/deployment.md, "Backups"). Reads the checkout,
+# env file and project from /etc/awb/backup.conf.
+[Unit]
+Description=AWB database dump to the restic repository
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/awb/backup.conf
+ExecStart=/bin/bash ${AWB_CHECKOUT}/deploy/backup.sh ${AWB_ENV_FILE} ${AWB_PROJECT}

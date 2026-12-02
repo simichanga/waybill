@@ -1,0 +1,28 @@
+# Edge proxy for staging and production. Same routes as caddy/Caddyfile in dev,
+# with the realm awb and without the Vite switch. See docs/deployment.md.
+{$SITE_ADDRESS} {
+	# The BFF login flow, the RFC 9728 document and the API reference. Exact
+	# /logout, so back-channel logout (/logout/connect/...) stays internal.
+	@app path /api/* /.well-known/oauth-protected-resource* /oauth2/* /login/oauth2/* /logout /docs /docs/*
+	handle @app {
+		reverse_proxy app:8080 {
+			# Tomcat takes the port from this, else the default for the scheme. Without
+			# it, staging on :8090 builds its login redirect for :80.
+			header_up X-Forwarded-Port {http.request.port}
+		}
+	}
+
+	# Only the realm and its theme files; the admin console and the master realm
+	# are on the loopback admin port, never this origin.
+	@keycloak path /auth/realms/awb /auth/realms/awb/* /auth/resources/*
+	handle @keycloak {
+		reverse_proxy keycloak:8080
+	}
+	handle /auth/* {
+		respond 404
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}

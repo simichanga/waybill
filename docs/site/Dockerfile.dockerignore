@@ -1,0 +1,8 @@
+# The docs image builds from the repo root. Only the docs and the root README
+# go in; everything else stays out of the context.
+*
+!README.md
+!docs/
+docs/site/node_modules/
+docs/site/.vitepress/dist/
+docs/site/.vitepress/cache/

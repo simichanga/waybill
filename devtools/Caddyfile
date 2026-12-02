@@ -1,0 +1,65 @@
+# Serves the dev tools page. See the devtools service in docker-compose.yml.
+{
+	admin off
+}
+
+# Status probe: answers with whatever the service answers, or Caddy's own 502
+# when it can't be reached. The page reads that instead of calling each port
+# from the browser, where only what the viewer's machine can reach would show
+# up (a laptop on the tailnet reaches none of the loopback-only tool ports).
+# Names and ports are the compose services' own, and each name has to match
+# the "probe" of its tool in site/devtools.json.
+(probe) {
+	rewrite * /
+	reverse_proxy {args[0]} {
+		transport http {
+			dial_timeout 2s
+			response_header_timeout 3s
+		}
+	}
+}
+
+:80 {
+	root * /srv
+
+	handle /probe/app {
+		import probe caddy:80
+	}
+	handle /probe/keycloak {
+		import probe keycloak:8080
+	}
+	handle /probe/mailpit {
+		import probe mailpit:8025
+	}
+	handle /probe/grafana {
+		import probe grafana:3000
+	}
+	handle /probe/prometheus {
+		import probe prometheus:9090
+	}
+	handle /probe/zipkin {
+		import probe zipkin:9411
+	}
+	handle /probe/rabbitmq {
+		import probe rabbitmq:15672
+	}
+	handle /probe/pgweb {
+		import probe pgweb:8081
+	}
+	handle /probe/redis-commander {
+		import probe redis-commander:8081
+	}
+	handle /probe/docs {
+		import probe docs:80
+	}
+
+	# The one templated file: the dev logins from .env, which compose passes in
+	# one by one. Only these variables reach the container.
+	@credentials path /credentials.json
+	templates @credentials {
+		mime application/json
+	}
+
+	header Cache-Control "no-cache"
+	file_server
+}

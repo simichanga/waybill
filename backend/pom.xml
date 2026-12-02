@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>4.2.0</version>
+		<relativePath/> <!-- lookup parent from repository -->
+	</parent>
+	<groupId>dev.simi</groupId>
+	<artifactId>waybill-backend</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<name>waybill-backend</name>
+	<description>Waybill - parcel tracking backend</description>
+	<properties>
+		<java.version>25</java.version>
+		<!-- Set by the image build from CI (backend/Dockerfile). -->
+		<awb.commit>unknown</awb.commit>
+	</properties>
+	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<!-- AMQP 0.9, what RabbitMQ speaks here. In Boot 4.2 starter-amqp means AMQP 1.0. -->
+			<artifactId>spring-boot-starter-rabbitmq</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-jdbc</artifactId>
+		</dependency>
+		<dependency>
+			<!-- Typesafe SQL over the classes in src/generated, see JooqCodegenTests. -->
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-jooq</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-session-data-redis</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-zipkin</artifactId>
+		</dependency>
+
+		<dependency>
+			<!-- Pinned: springdoc has no compatibility matrix. 3.2.x is built on Boot 4.2. -->
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>3.2.1</version>
+		</dependency>
+		<dependency>
+			<!-- Flyway's Postgres support is its own module since Flyway 10. -->
+			<groupId>org.flywaydb</groupId>
+			<artifactId>flyway-database-postgresql</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.postgresql</groupId>
+			<artifactId>postgresql</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-client-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-session-data-redis-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-zipkin-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-rabbitmq-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-jdbc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-flyway-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-postgresql</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>testcontainers-rabbitmq</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.jooq</groupId>
+			<artifactId>jooq-codegen</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<!-- jOOQ's classes, committed rather than generated per build: the image
+				     build compiles inside Docker and can't start a database. -->
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>build-helper-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>add-source</goal>
+						</goals>
+						<configuration>
+							<sources>
+								<source>src/generated/java</source>
+							</sources>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<!-- Fills /actuator/info so a running instance can say which build it is. -->
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+						<configuration>
+							<!-- Otherwise it reports the parent's fixed reproducible-build stamp (1980). -->
+							<time>off</time>
+							<additionalProperties>
+								<commit>${awb.commit}</commit>
+							</additionalProperties>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<!-- Boot's parent configures it: the SBOM lands in the jar under META-INF/sbom. -->
+				<groupId>org.cyclonedx</groupId>
+				<artifactId>cyclonedx-maven-plugin</artifactId>
+			</plugin>
+			<plugin>
+				<groupId>io.spring.javaformat</groupId>
+				<artifactId>spring-javaformat-maven-plugin</artifactId>
+				<version>0.0.48</version>
+				<configuration>
+					<!-- Spelled out so the generated jOOQ sources aren't checked. -->
+					<sourceDirectories>
+						<sourceDirectory>src/main/java</sourceDirectory>
+					</sourceDirectories>
+				</configuration>
+				<executions>
+					<execution>
+						<!-- On verify, not validate, so the image build doesn't fail on formatting. -->
+						<phase>verify</phase>
+						<goals>
+							<goal>validate</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.16</version>
+				<configuration>
+					<!-- Generated jOOQ classes would only dilute the numbers. -->
+					<excludes>
+						<exclude>dev/simi/waybill/jooq/**</exclude>
+					</excludes>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>prepare-agent</goal>
+							<goal>report</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>com.github.spotbugs</groupId>
+				<artifactId>spotbugs-maven-plugin</artifactId>
+				<version>4.10.5.0</version>
+				<configuration>
+					<excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>check</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<!-- Never dialed, @ServiceConnection overrides them. They only
+					     have to exist so the *Properties beans can bind. -->
+					<environmentVariables>
+						<DB_HOST>unused</DB_HOST>
+						<DB_PORT>5432</DB_PORT>
+						<DB_NAME>unused</DB_NAME>
+						<DB_USER>unused</DB_USER>
+						<DB_PASSWORD>unused</DB_PASSWORD>
+						<REDIS_HOST>unused</REDIS_HOST>
+						<REDIS_PORT>6379</REDIS_PORT>
+						<REDIS_PASSWORD>unused</REDIS_PASSWORD>
+						<!-- The cache's Redis: overridden by a DynamicPropertyRegistrar. -->
+						<CACHE_REDIS_HOST>unused</CACHE_REDIS_HOST>
+						<CACHE_REDIS_PORT>6379</CACHE_REDIS_PORT>
+						<CACHE_REDIS_PASSWORD>unused</CACHE_REDIS_PASSWORD>
+						<RABBITMQ_HOST>unused</RABBITMQ_HOST>
+						<RABBITMQ_PORT>5672</RABBITMQ_PORT>
+						<RABBITMQ_USER>unused</RABBITMQ_USER>
+						<RABBITMQ_PASSWORD>unused</RABBITMQ_PASSWORD>
+						<!-- Overridden by @DynamicPropertySource once the
+						     Keycloak Testcontainer is up. -->
+						<KEYCLOAK_ISSUER_URI>http://unused/realms/unused</KEYCLOAK_ISSUER_URI>
+						<KEYCLOAK_INTERNAL_URI>http://unused/realms/unused</KEYCLOAK_INTERNAL_URI>
+						<!-- The real dev secret: tests log in through awb-web. -->
+						<KEYCLOAK_WEB_CLIENT_SECRET>awb-web-dev-secret</KEYCLOAK_WEB_CLIENT_SECRET>
+						<!-- Zipkin export failures are async, so an unreachable
+						     endpoint is fine for tests. -->
+						<ZIPKIN_ENDPOINT>http://unused:9411/api/v2/spans</ZIPKIN_ENDPOINT>
+						<!-- The dev seed, as in compose. Relative to backend/. -->
+						<SPRING_FLYWAY_LOCATIONS>classpath:db/migration,filesystem:src/dev/db/seed</SPRING_FLYWAY_LOCATIONS>
+						<!-- Same images as docker-compose.yml, kept in sync by hand. -->
+						<POSTGRES_IMAGE>postgres:18-alpine</POSTGRES_IMAGE>
+						<REDIS_IMAGE>redis:7-alpine</REDIS_IMAGE>
+						<RABBITMQ_IMAGE>rabbitmq:4-management-alpine</RABBITMQ_IMAGE>
+						<KEYCLOAK_IMAGE>quay.io/keycloak/keycloak:26.8.2</KEYCLOAK_IMAGE>
+						<!-- Applies the production realm (ProdRealmTests), built for this Keycloak minor. -->
+						<KEYCLOAK_CONFIG_CLI_IMAGE>adorsys/keycloak-config-cli:6.6.0-26.8.1</KEYCLOAK_CONFIG_CLI_IMAGE>
+					</environmentVariables>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+
+</project>

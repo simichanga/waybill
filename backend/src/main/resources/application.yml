@@ -1,0 +1,185 @@
+server:
+  shutdown: graceful
+  # Trust X-Forwarded-* from the proxy, so the rate limiter and RFC 9728 see the real client and URL.
+  # Tomcat trusts any private-range sender, which is why the app has no published port.
+  request:
+    header:
+      forwarded:
+        # Tomcat's own handling (was forward-headers-strategy: native).
+        strategy: web-server
+
+spring:
+  application:
+    name: awb-backend
+  mvc:
+    problemdetails:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      password: ${REDIS_PASSWORD}
+      # Default is 60s. RateLimitFilter hits Redis on every request and only
+      # fails open once this runs out, so keep it short.
+      timeout: 500ms
+      connect-timeout: 500ms
+  rabbitmq:
+    host: ${RABBITMQ_HOST}
+    port: ${RABBITMQ_PORT}
+    username: ${RABBITMQ_USER}
+    password: ${RABBITMQ_PASSWORD}
+    # A publish counts once the broker has it on disk (confirm) and routed it
+    # (mandatory, else it comes back as a return). ScanPublisher waits for both.
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Public URL, only checked against iss. Keys come from jwk-set-uri, so no discovery call.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URI}/protocol/openid-connect/certs
+          # Without this, any token from the realm is accepted, whichever client it was minted for.
+          audiences: awb-backend
+      # Browser login (BFF). The browser goes to the public URL, the app talks to Keycloak directly.
+      # No issuer-uri here on purpose, see LoginClientConfig.
+      client:
+        registration:
+          keycloak:
+            client-id: awb-web
+            client-secret: ${KEYCLOAK_WEB_CLIENT_SECRET}
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scope: openid,profile,email
+        provider:
+          keycloak:
+            authorization-uri: ${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/auth
+            token-uri: ${KEYCLOAK_INTERNAL_URI}/protocol/openid-connect/token
+            jwk-set-uri: ${KEYCLOAK_INTERNAL_URI}/protocol/openid-connect/certs
+            # No user-info-uri: the ID token already has the profile and email claims,
+            # and Spring would call userinfo on every login and every refresh.
+            user-name-attribute: sub
+
+app:
+  login:
+    end-session-uri: ${KEYCLOAK_ISSUER_URI}/protocol/openid-connect/logout
+    post-logout-redirect-uri: "{baseUrl}/"
+    # Keycloak's SSO Session Max (ssoSessionMaxLifespan in the realm). Keep them in step.
+    sso-session-max-lifespan: 10h
+    # How long a session outlives its access token while refreshes fail for a reason
+    # other than Keycloak refusing them (Keycloak down, timeouts). See TokenRefreshFilter.
+    refresh-failure-grace: 30m
+  tracking:
+    lookup-cache:
+      # Invalidation after each scan keeps entries current; the TTL only bounds one
+      # that got lost (Redis down at the wrong moment).
+      found-ttl: 5m
+      # Numbers with no item yet, picked at random in this range so a burst of
+      # misses doesn't expire all at once. Dropped early when the number is created.
+      unknown-ttl-min: 30s
+      unknown-ttl-max: 60s
+      # Its own Redis, allkeys-lru: the one above holds sessions and must not evict.
+      redis:
+        host: ${CACHE_REDIS_HOST}
+        port: ${CACHE_REDIS_PORT}
+        password: ${CACHE_REDIS_PASSWORD}
+        # Fails open past this, like the rate limiter.
+        timeout: 500ms
+    partitions:
+      # Months of item and event partitions kept ready past this one. Alert when
+      # tracking.partitions.months.ready drops below 2.
+      months-ahead: 3
+    ingest:
+      # Scans per transaction, at most ScanIngestion.MAX_BATCH. A batch closes
+      # when it is full or receive-timeout passes with nothing new.
+      batch-size: 500
+      receive-timeout: 200ms
+      # Unacked scans the broker hands each consumer ahead of time.
+      prefetch: 1000
+      # Consumers per replica. Order doesn't matter: status follows event time.
+      concurrency: 2
+      # How long a publish waits for the broker's confirm.
+      confirm-timeout: 5s
+      # While the database is down the batch is retried in place, up to this
+      # far apart, so the scans aren't redelivered and dead-lettered meanwhile.
+      max-retry-delay: 30s
+      # Bag consumers per replica, one message each. Every consumer can hold a chunk's
+      # 1000 advisory locks at once: see architecture.md on max_locks_per_transaction.
+      bag-concurrency: 1
+  rate-limit:
+    # Fixed windows, all this long. Arbitrary dev numbers until a load test; prod
+    # sets its own. See RateLimitFilter and CallerRateLimitFilter.
+    window: 10s
+    capacity:
+      # Per IP before authentication: a flood guard above the per-caller limits,
+      # since many callers can share an address.
+      flood: 200
+      # Per IP, /docs only. One page load is about 11 requests.
+      docs: 100
+      # After authentication: per IP for anonymous callers, per subject for
+      # people, per client id for integrators.
+      anonymous: 20
+      user: 20
+      integrator: 20
+
+springdoc:
+  # The public API reference, on the app's origin. See docs/api.md.
+  api-docs:
+    path: /docs/openapi
+  swagger-ui:
+    # Nested so the UI's own files land under /docs too: one public prefix.
+    # /docs itself redirects here (OpenApiConfig).
+    path: /docs/swagger-ui.html
+  group-configs:
+    - group: integrators
+      display-name: Integrators
+      paths-to-match: /api/v1/tracking/**
+    # Everything, for our own developers. Off under the prod profile.
+    - group: internal
+      display-name: Internal
+      paths-to-match: /api/**
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  server:
+    # Keeps actuator off the public port. Not published in compose.
+    port: 9000
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      # UP/DOWN per component, no versions or disk paths.
+      show-details: never
+      show-components: always
+      probes:
+        enabled: true
+      group:
+        readiness:
+          # Boot's default, spelled out on purpose. Redis/Postgres stay out:
+          # every replica shares them, so one blip would pull all of them at once.
+          include: readinessState
+  metrics:
+    distribution:
+      # Histogram buckets, so Grafana can chart p95/p99 and not just averages.
+      # Keyed by meter name. The autotime.* properties look right but do nothing.
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    # Sample everything in dev; prod drops to 0.1.
+    sampling:
+      probability: 1.0
+    export:
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT}

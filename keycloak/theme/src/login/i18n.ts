@@ -1,0 +1,140 @@
+import { i18nBuilder } from 'keycloakify/login'
+import type { ThemeName } from '../kc.gen'
+
+// Romanian comes from Keycloak's own translation (messages_ro.ts), which uses
+// the informal "tu". Keys on the sign in, sign up, verify and reset pages get
+// the formal wording the SPA uses (frontend/src/i18n.ts) so the two read the
+// same; the rest stays Keycloak's. Both languages need the same keys, so the
+// English side repeats Keycloak's wording for some of them.
+//
+// Keycloakify reads this file statically at build time to write the theme's
+// .properties files, which Keycloak uses for messages it renders itself (like
+// a wrong password). So: a bare import() below and plain literals only.
+const { useI18n, ofTypeI18n } = i18nBuilder
+  .withThemeName<ThemeName>()
+  .withExtraLanguages({
+    ro: { label: 'Română', getMessages: () => import('./messages_ro') },
+  })
+  .withCustomTranslations({
+    en: {
+      pitchTitle: 'Waybills, pickups and tracking in one place.',
+      pitchBody: 'Create shipments for your business, print labels and follow every parcel until it is delivered.',
+      signInTitle: 'Sign in',
+      signInSub: 'Use the email address of your Waybill account.',
+      signInButton: 'Sign in',
+      noAccount: 'New to Waybill?',
+      toRegister: 'Create an account',
+      registerTitle: 'Create an account',
+      registerSub: 'We will email you a link to confirm your address.',
+      registerButton: 'Create account',
+      haveAccount: 'Already have an account?',
+      toSignIn: 'Sign in',
+      emailPlaceholder: 'name@company.ro',
+      language: 'Language',
+      email: 'Email',
+      password: 'Password',
+      firstName: 'First name',
+      lastName: 'Last name',
+      doForgotPassword: 'Forgot password?',
+      invalidUserMessage: 'The email address or password is not correct.',
+      emailExistsMessage: 'There is already an account with this email address.',
+      missingFirstNameMessage: 'Please enter your first name.',
+      missingLastNameMessage: 'Please enter your last name.',
+      missingEmailMessage: 'Please enter your email address.',
+      invalidEmailMessage: 'This email address is not valid.',
+      emailVerifyTitle: 'Confirm your email address',
+      confirmEmailAddressVerificationHeader: 'Confirm your email address',
+      confirmEmailAddressVerification: 'Confirm that {0} is your email address.',
+      emailVerifiedMessageHeader: 'Email address confirmed',
+      emailVerifiedMessage: 'Your email address has been confirmed.',
+      emailVerifiedAlreadyMessageHeader: 'Email address confirmed',
+      emailVerifiedAlreadyMessage: 'Your email address was already confirmed.',
+      verifyEmailMessage: 'Confirm your email address to activate your account.',
+      emailVerifyInstruction1: 'We sent an email to {0} with a link to confirm your address.',
+      emailVerifyInstruction2: "Didn't get the email?",
+      emailVerifyInstruction3: 'to send it again.',
+      doClickHere: 'Click here',
+      updatePasswordTitle: 'Choose your password',
+      updatePasswordMessage: 'Choose a new password for your account.',
+      passwordNew: 'New password',
+      passwordConfirm: 'Confirm password',
+      notMatchPasswordMessage: "Passwords don't match.",
+      invalidPasswordConfirmMessage: "Passwords don't match.",
+      missingPasswordMessage: 'Please enter a password.',
+      logoutOtherSessions: 'Sign out on other devices',
+      doSubmit: 'Submit',
+      emailForgotTitle: 'Forgot your password?',
+      emailInstruction: 'Enter the email address of your account and we will send you a link to choose a new password.',
+      emailSentMessage: 'You should receive an email with instructions shortly.',
+      backToLogin: 'Back to sign in',
+      backToApplication: 'Back to the application',
+      proceedWithAction: 'Continue',
+      accountUpdatedMessage: 'Your account has been updated.',
+      expiredActionMessage: 'This action has expired. Please sign in again.',
+      expiredCodeMessage: 'Your session has expired. Please sign in again.',
+    },
+    ro: {
+      pitchTitle: 'AWB-uri, ridicări și urmărire, într-un singur loc.',
+      pitchBody:
+        'Creați expedieri pentru firma dumneavoastră, tipăriți etichete și urmăriți fiecare colet până la livrare.',
+      signInTitle: 'Autentificare',
+      signInSub: 'Folosiți adresa de email a contului Waybill.',
+      signInButton: 'Intrați în cont',
+      noAccount: 'Nu aveți cont?',
+      toRegister: 'Creați un cont',
+      registerTitle: 'Creați un cont',
+      registerSub: 'Vă vom trimite un email pentru confirmarea adresei.',
+      registerButton: 'Creați contul',
+      haveAccount: 'Aveți deja cont?',
+      toSignIn: 'Autentificați-vă',
+      emailPlaceholder: 'nume@firma.ro',
+      language: 'Limba',
+      email: 'Email',
+      password: 'Parolă',
+      firstName: 'Prenume',
+      lastName: 'Nume',
+      doForgotPassword: 'Ați uitat parola?',
+      invalidUserMessage: 'Adresa de email sau parola nu este corectă.',
+      emailExistsMessage: 'Există deja un cont cu această adresă de email.',
+      missingFirstNameMessage: 'Completați prenumele.',
+      missingLastNameMessage: 'Completați numele.',
+      missingEmailMessage: 'Completați adresa de email.',
+      invalidEmailMessage: 'Adresa de email nu este validă.',
+      emailVerifyTitle: 'Confirmați adresa de email',
+      confirmEmailAddressVerificationHeader: 'Confirmați adresa de email',
+      confirmEmailAddressVerification: 'Confirmați că {0} este adresa dumneavoastră de email.',
+      emailVerifiedMessageHeader: 'Adresă de email confirmată',
+      emailVerifiedMessage: 'Adresa dumneavoastră de email a fost confirmată.',
+      emailVerifiedAlreadyMessageHeader: 'Adresă de email confirmată',
+      emailVerifiedAlreadyMessage: 'Adresa dumneavoastră de email era deja confirmată.',
+      verifyEmailMessage: 'Confirmați adresa de email pentru a activa contul.',
+      emailVerifyInstruction1: 'V-am trimis un email la {0} cu un link pentru confirmarea adresei.',
+      emailVerifyInstruction2: 'Nu ați primit emailul?',
+      emailVerifyInstruction3: 'pentru a-l retrimite.',
+      doClickHere: 'Apăsați aici',
+      updatePasswordTitle: 'Alegeți parola',
+      updatePasswordMessage: 'Alegeți o parolă nouă pentru cont.',
+      passwordNew: 'Parola nouă',
+      passwordConfirm: 'Confirmați parola',
+      notMatchPasswordMessage: 'Parolele nu coincid.',
+      invalidPasswordConfirmMessage: 'Parolele nu coincid.',
+      missingPasswordMessage: 'Completați parola.',
+      logoutOtherSessions: 'Ieșire din cont pe celelalte dispozitive',
+      doSubmit: 'Trimiteți',
+      emailForgotTitle: 'Ați uitat parola?',
+      emailInstruction:
+        'Introduceți adresa de email a contului și vă trimitem un link pentru alegerea unei parole noi.',
+      emailSentMessage: 'Veți primi în curând un email cu instrucțiuni.',
+      backToLogin: 'Înapoi la autentificare',
+      backToApplication: 'Înapoi la aplicație',
+      proceedWithAction: 'Continuați',
+      accountUpdatedMessage: 'Contul a fost actualizat.',
+      expiredActionMessage: 'Acțiunea a expirat. Autentificați-vă din nou.',
+      expiredCodeMessage: 'Sesiunea a expirat. Autentificați-vă din nou.',
+    },
+  })
+  .build()
+
+type I18n = typeof ofTypeI18n
+
+export { useI18n, type I18n }

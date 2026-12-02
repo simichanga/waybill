@@ -1,0 +1,29 @@
+# Edge proxy: the one origin the browser sees. See docs/architecture.md, "Deployment".
+# Plain HTTP on any host name, no TLS yet (hardening backlog).
+:80 {
+	# The RFC 9728 document is linked from every 401 (resource_metadata).
+	# /oauth2, /login/oauth2 and /logout are the BFF login flow. Exact /logout, so
+	# back-channel logout (/logout/connect/...) stays internal to Keycloak.
+	# /docs is the API reference (springdoc).
+	@app path /api/* /.well-known/oauth-protected-resource* /oauth2/* /login/oauth2/* /logout /docs /docs/*
+	handle @app {
+		reverse_proxy app:8080
+	}
+
+	# Keycloak serves under /auth itself (KC_HTTP_RELATIVE_PATH), so no prefix strip.
+	# Only what browsers need: the realm (login, account, tokens) and its
+	# theme files. The admin console and the master realm stay off this
+	# origin, they are on loopback port 8180.
+	@keycloak path /auth/realms/awb-dev /auth/realms/awb-dev/* /auth/resources/*
+	handle @keycloak {
+		reverse_proxy keycloak:8080
+	}
+	handle /auth/* {
+		respond 404
+	}
+
+	# Everything else is the SPA. WEB_UPSTREAM swaps in the Vite dev server.
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:web:80}
+	}
+}

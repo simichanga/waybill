@@ -1,0 +1,25 @@
+# On with SPRING_PROFILES_ACTIVE=prod. Only overrides of application.yml go here.
+
+app:
+  rate-limit:
+    # No tested numbers yet, so each deployment sets its own.
+    window: ${RATE_LIMIT_WINDOW}
+    capacity:
+      flood: ${RATE_LIMIT_FLOOD}
+      docs: ${RATE_LIMIT_DOCS}
+      anonymous: ${RATE_LIMIT_ANONYMOUS}
+      user: ${RATE_LIMIT_USER}
+      integrator: ${RATE_LIMIT_INTEGRATOR}
+
+springdoc:
+  # Integrators only. The internal group describes endpoints that aren't for them.
+  group-configs:
+    - group: integrators
+      display-name: Integrators
+      paths-to-match: /api/v1/tracking/**
+
+management:
+  tracing:
+    sampling:
+      # Boot's default, spelled out so it's easy to compare with dev.
+      probability: 0.1

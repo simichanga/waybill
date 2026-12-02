@@ -1,0 +1,15 @@
+# Image scan findings we can't fix ourselves: a library bundled inside a
+# third-party image, already fixed upstream but not yet in a release we can
+# take. Each entry expires, so CI fails again and someone re-checks whether
+# a new release has it. Our own dependencies never go here: bump them.
+vulnerabilities:
+  - id: CVE-2026-102554
+    purls:
+      - pkg:maven/com.google.guava/guava@33.6.0-jre
+    statement: Bundled in Keycloak 26.8.2, the latest release. Take the Keycloak release that ships guava 33.7.2.
+    expired_at: 2027-01-15
+  - id: CVE-2026-78661
+    purls:
+      - pkg:golang/golang.org/x/net@v0.60.0
+    statement: Compiled into Caddy 2.11.9, the latest release (web image). Take the Caddy release built with x/net 0.62.0.
+    expired_at: 2027-01-15

@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waybill dev tools</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+  /* Inter, the SPA's typeface, from the same @fontsource-variable/inter files. */
+  @font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url(inter-latin-wght-normal.woff2) format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  }
+  @font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url(inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+
+  :root {
+    /* Same tokens as the SPA (frontend/src/index.css). The brand colour is
+       only for the logo and focus; everything else is ink and grey. */
+    --brand: #0f6b5a;
+    --ink: #14171f;
+    --muted: #5a6170;
+    --line: #dfe2e8;
+    --paper: #ffffff;
+    --ground: #f5f6f8;
+    --up: #1a7f37;
+    --down: #b3261e;
+
+    font-family: 'Inter Variable', system-ui, sans-serif;
+    font-size: 15px;
+    color: var(--ink);
+    background: var(--ground);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+  p { margin: 0; }
+  code { font: inherit; font-weight: 600; }
+  a { color: inherit; }
+
+  .wrap { width: 100%; max-width: 1080px; margin: 0 auto; padding: 0 32px; }
+
+  /* Top bar: logo left, language right, one hairline under it. */
+
+  .topbar { background: var(--paper); border-bottom: 1px solid var(--line); }
+  .topbar .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  .logo { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .logo img { width: 1.4em; height: 1.4em; }
+
+  .languages { display: flex; margin-right: -8px; }
+  .languages button {
+    min-width: 40px; min-height: 40px; padding: 0 8px; border: 0; background: none;
+    color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .languages button:hover { color: var(--ink); }
+  .languages button[aria-pressed='true'] { color: var(--ink); font-weight: 700; }
+  .languages button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: 4px; }
+
+  .intro { padding-top: 36px; padding-bottom: 4px; }
+  h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
+  .meta { margin-top: 6px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+  main { flex: 1; padding-bottom: 8px; }
+
+  section { margin-top: 32px; }
+  h2 { margin: 0; font-size: 15px; font-weight: 700; }
+  section > p { margin: 2px 0 12px; color: var(--muted); font-size: 14px; max-width: 70ch; }
+
+  /* One bordered list per group. Columns line up across rows, so the eye can
+     run down the addresses or the logins. */
+  .list { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; }
+  .row, .head {
+    display: grid; grid-template-columns: minmax(0, 1fr) 200px 236px 112px;
+    column-gap: 24px; align-items: start; padding: 14px 20px;
+  }
+  .row + .row { border-top: 1px solid var(--line); }
+  .head {
+    padding-top: 9px; padding-bottom: 9px; border-bottom: 1px solid var(--line);
+    font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.02em;
+  }
+
+  .name { font-weight: 600; text-decoration: none; }
+  a.name:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .what { margin-top: 3px; font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 62ch; }
+
+  .addr { font: 13px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace; overflow-wrap: anywhere; padding-top: 1px; }
+  .addr a { text-decoration: none; }
+  .addr a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .login { font-size: 13px; line-height: 1.8; color: var(--muted); padding-top: 0; }
+
+  /* A login value: click to copy. Reads as text until hovered. */
+  .chip {
+    margin: 0; padding: 0 4px; min-height: 22px; border: 1px solid transparent; border-radius: 4px; background: #f0f1f4;
+    font: 12.5px/20px ui-monospace, 'Cascadia Mono', Consolas, monospace; color: var(--ink); cursor: copy;
+    max-width: 100%; overflow-wrap: anywhere; text-align: left;
+  }
+  .chip:hover { border-color: var(--line); background: var(--paper); }
+  .chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .chip[data-copied] { color: var(--up); background: #eaf6ee; }
+
+  /* Status is a dot and a word; only "not answering" is coloured red. */
+  .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); white-space: nowrap; padding-top: 1px; }
+  .status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #b5bac4; }
+  .status[data-state='up']::before { background: var(--up); }
+  .status[data-state='down'] { color: var(--down); font-weight: 600; }
+  .status[data-state='down']::before { background: var(--down); }
+
+  .notes { margin-top: 40px; padding-bottom: 28px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .notes::before { content: ''; display: block; margin-bottom: 18px; border-top: 1px solid var(--line); }
+  /* Three short notes side by side on a wide screen, stacked on a narrow one. */
+  .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 32px; row-gap: 8px; }
+  .notes::before { grid-column: 1 / -1; }
+  .load-error { margin-top: 32px; padding: 14px 16px; border-radius: 6px; background: #fdecef; color: #8f0019; font-size: 14px; }
+
+  @media (max-width: 860px) {
+    .wrap { padding: 0 16px; }
+    .intro { padding-top: 24px; }
+    h1 { font-size: 22px; }
+    .notes { grid-template-columns: minmax(0, 1fr); }
+    .head { display: none; }
+    .row {
+      grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'main status' 'addr addr' 'login login';
+      row-gap: 8px; padding: 14px 16px;
+    }
+    .row > .main { grid-area: main; }
+    .row > .addr { grid-area: addr; }
+    .row > .login { grid-area: login; }
+    .row > .status { grid-area: status; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="logo"><img src="favicon.svg" alt=""><span>Waybill</span></div>
+    <nav class="languages" id="languages"></nav>
+  </div>
+</header>
+
+<div class="wrap intro">
+  <h1 data-t="title"></h1>
+  <p class="meta" id="meta" aria-live="polite"></p>
+</div>
+
+<main class="wrap" id="groups"></main>
+
+<footer class="wrap notes">
+  <p data-t="noteHost"></p>
+  <p data-t="noteStatus"></p>
+  <p data-t="noteSecrets"></p>
+</footer>
+
+<script>
+  // Everything on the page (tools, ports, routes, texts in both languages)
+  // comes from devtools.json; this script only lays it out and checks ports.
+  // The ports there have to match the host ports in docker-compose.yml.
+
+  // Links follow the host this page was opened with, so the same page works on
+  // localhost and on the Tailscale name.
+  const host = location.hostname
+  const origin = (port) => `http://${host}${port === 80 ? '' : ':' + port}`
+  const linkPort = (tool) => tool.linkPort ?? tool.port
+  const key = (tool) => linkPort(tool) + tool.path
+  const state = new Map() // port + path -> answered or not, filled by check()
+  let config, credentials, lang, lastCheck
+
+  // Text from the JSON is escaped, `backticks` become bold code, then {name}
+  // placeholders are filled from vars. Vars are inserted as markup (the login
+  // chips are buttons), so callers escape anything that isn't theirs.
+  const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+  const fill = (s, vars = {}) => s.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? vars[name] : m))
+  const html = (s, vars) => fill(escape(s).replace(/`([^`]+)`/g, '<code>$1</code>'), vars)
+  const t = (name, vars) => html(config.text[lang][name], vars)
+
+  const webTools = () => config.groups.flatMap((g) => g.tools)
+
+  function render() {
+    document.documentElement.lang = lang
+    document.title = config.text[lang].title
+    document.querySelectorAll('[data-t]').forEach((el) => {
+      el.innerHTML = t(el.dataset.t, { seconds: config.recheckSeconds })
+    })
+    document.getElementById('languages').setAttribute('aria-label', config.text[lang].language)
+    document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === lang))
+    document.getElementById('groups').innerHTML = config.groups.map((group) => `
+      <section>
+        <h2>${html(group.title[lang])}</h2>
+        <p>${html(group.intro[lang])}</p>
+        <div class="list" role="list">
+          <div class="head" aria-hidden="true"><span>${t('colTool')}</span><span>${t('colAddress')}</span><span>${t('colLogin')}</span><span>${t('colStatus')}</span></div>
+          ${group.tools.map(row).join('')}
+        </div>
+      </section>`).join('')
+    statuses()
+  }
+
+  // A login is "none", plain text per language, or a template whose {user}
+  // and {password} are copy chips: fixed values, or .env variables filled from
+  // credentials.json (just the variable name if that didn't load). Redis has
+  // only a password.
+  function login(tool) {
+    const spec = tool.login
+    if (spec === 'none') return t('noLogin')
+    if (!spec.template) return html(spec[lang])
+    const chips = {}
+    for (const part of Object.keys({ ...spec.values, ...spec.env })) {
+      const variable = spec.env?.[part]
+      const value = variable ? credentials?.[variable] : spec.values[part]
+      chips[part] = value === undefined
+        ? `<code>${escape(variable)}</code>`
+        : `<button type="button" class="chip" data-copy="${escape(value)}"${variable ? ` title="${escape(variable)}"` : ''}>${escape(value)}</button>`
+    }
+    return t(spec.template, chips)
+  }
+
+  function row(tool) {
+    const port = linkPort(tool)
+    const href = origin(port) + tool.path
+    const address = (port === 80 ? '' : ':' + port) + tool.path.split('#')[0]
+    return `
+      <div class="row" role="listitem">
+        <div class="main">
+          <a class="name" href="${escape(href)}" target="_blank" rel="noopener">${html(tool.name[lang])}</a>
+          <p class="what">${html(tool.what[lang])}</p>
+        </div>
+        <div class="addr"><a href="${escape(href)}" target="_blank" rel="noopener" tabindex="-1">${escape(address)}</a></div>
+        <div class="login">${login(tool)}</div>
+        <span class="status" data-key="${escape(key(tool))}"></span>
+      </div>`
+  }
+
+  // Only the statuses and the summary change on a check, so focus and hover stay put.
+  function statuses() {
+    document.querySelectorAll('.status[data-key]').forEach((el) => {
+      const up = state.get(el.dataset.key)
+      if (up === undefined) {
+        el.removeAttribute('data-state')
+        el.innerHTML = t('checking')
+      } else {
+        el.dataset.state = up ? 'up' : 'down'
+        el.innerHTML = t(up ? 'up' : 'down')
+      }
+    })
+    const tools = webTools()
+    const where = t('where', { host: escape(host) })
+    const time = lastCheck?.toLocaleTimeString(lang === 'ro' ? 'ro-RO' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    document.getElementById('meta').innerHTML = lastCheck
+      ? `${where} &middot; ${t('count', { up: tools.filter((tool) => state.get(key(tool))).length, all: tools.length })} ${t('checked', { time })}`
+      : `${where} &middot; ${t('checking')}`
+  }
+
+  // The page's own container probes each service (see the Caddyfile) and answers
+  // with the service's response, or a 502/503/504 from Caddy if it can't reach
+  // it. Asking from the browser would only show what the viewer's machine can
+  // reach, and the tool ports are loopback-only.
+  async function check() {
+    await Promise.all(webTools().map((tool) =>
+      fetch(`probe/${tool.probe}`, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(6000) })
+        .then((r) => ![502, 503, 504].includes(r.status), () => false)
+        .then((up) => state.set(key(tool), up))))
+    lastCheck = new Date()
+    statuses()
+  }
+
+  async function start() {
+    try {
+      const response = await fetch('devtools.json', { cache: 'no-store' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      config = await response.json()
+      // Optional: without it the logins show their .env variable names.
+      credentials = await fetch('credentials.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : undefined), () => undefined)
+    } catch (error) {
+      document.getElementById('groups').innerHTML = `<p class="load-error" role="alert">devtools.json: ${escape(error.message)}</p>`
+      return
+    }
+
+    // The default language unless another was picked before; storage can be blocked.
+    lang = config.defaultLanguage
+    try {
+      const saved = localStorage.getItem('awb.devtools.lang')
+      if (config.languages.includes(saved)) lang = saved
+    } catch {}
+
+    document.getElementById('languages').innerHTML = config.languages
+      .map((code) => `<button type="button" lang="${escape(code)}" data-lang="${escape(code)}">${escape(code.toUpperCase())}</button>`)
+      .join('')
+    document.querySelectorAll('[data-lang]').forEach((button) => button.addEventListener('click', () => {
+      lang = button.dataset.lang
+      try { localStorage.setItem('awb.devtools.lang', lang) } catch {}
+      render()
+    }))
+
+    // Copy a login value. navigator.clipboard needs a secure context, which
+    // plain http on the Tailscale name isn't, so fall back to execCommand.
+    document.addEventListener('click', (event) => {
+      const chip = event.target.closest('.chip')
+      if (!chip) return
+      const value = chip.dataset.copy
+      const done = () => {
+        chip.dataset.copied = ''
+        chip.textContent = config.text[lang].copied
+        setTimeout(() => { delete chip.dataset.copied; chip.textContent = value }, 1200)
+      }
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(value).then(done)
+      } else {
+        const area = Object.assign(document.createElement('textarea'), { value })
+        document.body.append(area)
+        area.select()
+        document.execCommand('copy')
+        area.remove()
+        done()
+      }
+    })
+
+    render()
+    check()
+    setInterval(() => document.visibilityState === 'visible' && check(), config.recheckSeconds * 1000)
+  }
+
+  start()
+</script>
+</body>
+</html>

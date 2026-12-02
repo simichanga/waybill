@@ -1,0 +1,380 @@
+/* Same tokens and signed-out layout as the SPA (frontend/src/index.css), plus
+   the form styles from the approved sign in / register design. */
+
+:root {
+  --brand: #0f6b5a;
+  --brand-dark: #0a5144;
+  --ink: #14171f;
+  --muted: #5a6170;
+  --line: #c7ccd6;
+  --ground: #ffffff;
+
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--ground);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+h2,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--brand-dark);
+  text-decoration: underline;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.small {
+  font-size: 13px;
+}
+
+/* The subtitle belongs to the heading above it, not a separate block in the stack. */
+h1 + .sub {
+  margin-top: -20px;
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #eef1f6;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.notice-error {
+  background: #fdecef;
+  color: #8f0019;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  flex: none;
+}
+
+.logo img {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+/* Layout */
+
+.split {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.brand {
+  flex: 1 1 420px;
+  background: var(--brand);
+  color: #fff;
+  padding: 40px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.pitch {
+  margin-top: auto;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pitch h2 {
+  font-size: 38px;
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.pitch p {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.side {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 24px;
+}
+
+.side-top {
+  align-self: flex-end;
+}
+
+.side-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 0;
+}
+
+.stack {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.languages {
+  display: flex;
+  gap: 4px;
+}
+
+.languages a {
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.languages a[aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.footer {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.alt {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.alt a {
+  font-weight: 600;
+}
+
+/* Forms. Our pages use .field/.fields directly; Keycloakify's stock pages get
+   .form, .field, .label and .button through the class map in KcPage.tsx. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+label,
+.label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form input:not([type='hidden'], [type='checkbox'], [type='radio'], [type='submit'], [type='button']) {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 15px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.form input:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+  border-color: var(--brand);
+}
+
+.form input[aria-invalid='true'] {
+  border-color: #b00020;
+}
+
+.field-error {
+  color: #b00020;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.checkbox,
+.checkbox label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.button {
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--brand-dark);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.button-secondary {
+  background: #fff;
+  color: var(--brand);
+  border: 1px solid var(--line);
+}
+
+.button-secondary:hover {
+  background: #ffe5ea;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .brand {
+    padding: 24px;
+  }
+
+  .brand .logo {
+    font-size: 22px;
+  }
+
+  .pitch {
+    margin-top: 0;
+  }
+
+  .pitch h2 {
+    font-size: 28px;
+  }
+}
+
+/* On a phone the brand panel shrinks to a slim logo bar so the form starts above the fold. */
+@media (max-width: 640px) {
+  .split {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+
+  .brand {
+    flex: none;
+    padding: 14px 16px;
+  }
+
+  .brand .logo {
+    font-size: 18px;
+  }
+
+  .pitch {
+    display: none;
+  }
+
+  .side {
+    flex: 1;
+    padding: 8px 16px 20px;
+  }
+
+  .side-center {
+    align-items: flex-start;
+    padding: 16px 0 32px;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

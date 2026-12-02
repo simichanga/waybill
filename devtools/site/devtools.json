@@ -1,0 +1,307 @@
+{
+  "languages": [
+    "ro",
+    "en"
+  ],
+  "defaultLanguage": "ro",
+  "recheckSeconds": 15,
+  "text": {
+    "ro": {
+      "title": "Instrumente de dezvoltare Waybill",
+      "where": "Mediul local pe {host}",
+      "language": "Limba",
+      "count": "{up} din {all}",
+      "checked": "răspund, verificat la {time}",
+      "checking": "se verifică",
+      "up": "răspunde",
+      "down": "nu răspunde",
+      "colTool": "Instrument",
+      "colAddress": "Adresă",
+      "colLogin": "Autentificare",
+      "colStatus": "Stare",
+      "envLogin": "{user} / {password}",
+      "noteHost": "Linkurile folosesc adresa cu care a fost deschisă pagina. Aplicația și Keycloak acceptă doar `PUBLIC_URL`-ul mediului, așa că deschideți pagina sub același nume.",
+      "noteStatus": "Verde înseamnă că containerul acestei pagini a ajuns la serviciu, nu că acesta e sănătos. Starea se reverifică la fiecare {seconds} secunde cât timp fila e deschisă.",
+      "sqlLogin": "Client SQL pe :5432: {user} / {password}",
+      "redisLogin": "Client Redis pe :6379: parola {password}",
+      "cacheRedisLogin": "Client Redis pe :6380: parola {password}",
+      "testUser": "Utilizator de test: {user} / {password}",
+      "copy": "Copiați",
+      "copied": "copiat",
+      "noteSecrets": "Datele de autentificare vin din `.env`-ul acestui mediu. Oricine poate deschide portul 8000 le vede, așa că pagina există doar în mediul de dezvoltare.",
+      "noLogin": "Fără autentificare"
+    },
+    "en": {
+      "title": "Waybill dev tools",
+      "where": "The local stack on {host}",
+      "language": "Language",
+      "count": "{up} of {all}",
+      "checked": "answering, checked at {time}",
+      "checking": "checking",
+      "up": "answering",
+      "down": "not answering",
+      "colTool": "Tool",
+      "colAddress": "Address",
+      "colLogin": "Login",
+      "colStatus": "Status",
+      "envLogin": "{user} / {password}",
+      "noteHost": "Links use the address this page was opened with. The app and Keycloak only accept the stack's `PUBLIC_URL`, so open this page under that name too.",
+      "noteStatus": "Green means this page's container could reach the service, not that the service is healthy. Status is rechecked every {seconds} seconds while this tab is open.",
+      "sqlLogin": "SQL client on :5432: {user} / {password}",
+      "redisLogin": "Redis client on :6379: password {password}",
+      "cacheRedisLogin": "Redis client on :6380: password {password}",
+      "testUser": "Test user: {user} / {password}",
+      "copy": "Copy",
+      "copied": "copied",
+      "noteSecrets": "Logins come from this stack's `.env`. Anyone who can open port 8000 sees them, which is why this page only exists in development.",
+      "noLogin": "No login"
+    }
+  },
+  "groups": [
+    {
+      "title": {
+        "ro": "Documentație",
+        "en": "Docs"
+      },
+      "intro": {
+        "ro": "De aici începe un dezvoltator nou.",
+        "en": "Where a new developer starts."
+      },
+      "tools": [
+        {
+          "port": 8083,
+          "path": "/docs/README",
+          "probe": "docs",
+          "name": {
+            "ro": "Documentația pentru dezvoltatori",
+            "en": "Developer docs"
+          },
+          "what": {
+            "ro": "README-ul și `docs/` din repo, ca site cu căutare: cum funcționează sistemul, API-ul, autentificarea, frontend-ul, rularea locală și deciziile luate.",
+            "en": "The repo's README and `docs/` as a searchable site: how the system works, the API, login, the frontend, running it locally, and the decisions behind it."
+          },
+          "login": "none"
+        }
+      ]
+    },
+    {
+      "title": {
+        "ro": "Aplicația",
+        "en": "App"
+      },
+      "intro": {
+        "ro": "Ce vede un client și unde îi sunt conturile.",
+        "en": "What a customer sees, and where their accounts live."
+      },
+      "tools": [
+        {
+          "port": 80,
+          "path": "/",
+          "probe": "app",
+          "name": {
+            "ro": "Aplicația Waybill",
+            "en": "Waybill app"
+          },
+          "what": {
+            "ro": "SPA-ul. Autentificarea și crearea contului trec prin paginile Keycloak cu tema Waybill.",
+            "en": "The SPA. Sign in and sign up go through the themed Keycloak pages."
+          },
+          "login": {
+            "template": "testUser",
+            "values": {
+              "user": "test-user@example.com",
+              "password": "test-user-dev-password"
+            }
+          }
+        },
+        {
+          "port": 8180,
+          "path": "/auth/admin/master/console/#/awb-dev/users",
+          "probe": "keycloak",
+          "name": {
+            "ro": "Consola de administrare Keycloak",
+            "en": "Keycloak admin console"
+          },
+          "what": {
+            "ro": "Utilizatori, sesiuni și setările realm-ului awb-dev.",
+            "en": "Users, sessions and realm settings for awb-dev."
+          },
+          "login": {
+            "template": "envLogin",
+            "env": {
+              "user": "KEYCLOAK_ADMIN_USER",
+              "password": "KEYCLOAK_ADMIN_PASSWORD"
+            }
+          }
+        },
+        {
+          "port": 8025,
+          "path": "/",
+          "probe": "mailpit",
+          "name": {
+            "ro": "Mailpit",
+            "en": "Mailpit"
+          },
+          "what": {
+            "ro": "Aici ajung toate emailurile trimise de Keycloak: linkurile de confirmare și de resetare a parolei. Nimic nu pleacă de pe mașină.",
+            "en": "Every email Keycloak sends lands here: verification and password reset links. Nothing leaves the machine."
+          },
+          "login": "none"
+        }
+      ]
+    },
+    {
+      "title": {
+        "ro": "Monitorizare",
+        "en": "Observability"
+      },
+      "intro": {
+        "ro": "Cum se descurcă backend-ul, cerere cu cerere.",
+        "en": "How the backend is doing, request by request."
+      },
+      "tools": [
+        {
+          "port": 3001,
+          "path": "/dashboards",
+          "probe": "grafana",
+          "name": {
+            "ro": "Grafana",
+            "en": "Grafana"
+          },
+          "what": {
+            "ro": "Panoul Waybill Backend: rata cererilor, latența p95, erorile și memoria JVM.",
+            "en": "The Waybill Backend dashboard: request rate, p95 latency, errors and JVM heap."
+          },
+          "login": {
+            "template": "envLogin",
+            "env": {
+              "user": "GRAFANA_ADMIN_USER",
+              "password": "GRAFANA_ADMIN_PASSWORD"
+            }
+          }
+        },
+        {
+          "port": 9090,
+          "path": "/targets",
+          "probe": "prometheus",
+          "name": {
+            "ro": "Prometheus",
+            "en": "Prometheus"
+          },
+          "what": {
+            "ro": "Metricile brute din spatele panoului și starea fiecărei ținte de colectare.",
+            "en": "The raw metrics behind the dashboard, and whether each scrape target is up."
+          },
+          "login": "none"
+        },
+        {
+          "port": 9411,
+          "path": "/zipkin/",
+          "probe": "zipkin",
+          "name": {
+            "ro": "Zipkin",
+            "en": "Zipkin"
+          },
+          "what": {
+            "ro": "Traseul fiecărei cereri prin aplicație, cu trace id-ul din loguri.",
+            "en": "Traces of each request through the app, with the trace id the logs carry."
+          },
+          "login": "none"
+        }
+      ]
+    },
+    {
+      "title": {
+        "ro": "Infrastructură",
+        "en": "Infrastructure"
+      },
+      "intro": {
+        "ro": "Unde își ține aplicația datele. Postgres și Redis se deschid în vizualizatoare doar pentru citire.",
+        "en": "What the app stores things in. Postgres and Redis open in read-only viewers."
+      },
+      "tools": [
+        {
+          "port": 15672,
+          "path": "/",
+          "probe": "rabbitmq",
+          "name": {
+            "ro": "RabbitMQ",
+            "en": "RabbitMQ"
+          },
+          "what": {
+            "ro": "Cozi și conexiuni. Conectat și verificat, dar încă nefolosit de vreo funcționalitate.",
+            "en": "Queues and connections. Wired up and health-checked, no feature uses it yet."
+          },
+          "login": {
+            "template": "envLogin",
+            "env": {
+              "user": "RABBITMQ_USER",
+              "password": "RABBITMQ_PASSWORD"
+            }
+          }
+        },
+        {
+          "port": 5432,
+          "linkPort": 8081,
+          "path": "/",
+          "probe": "pgweb",
+          "name": {
+            "ro": "Postgres",
+            "en": "Postgres"
+          },
+          "what": {
+            "ro": "Două baze de date: awb pentru aplicație și keycloak pentru conturi. Se deschide în pgweb, doar pentru citire; baza se schimbă din meniul lui.",
+            "en": "Two databases: awb for the app and keycloak for accounts. Opens in pgweb, read-only; switch databases from its menu."
+          },
+          "login": {
+            "template": "sqlLogin",
+            "env": {
+              "user": "DB_USER",
+              "password": "DB_PASSWORD"
+            }
+          }
+        },
+        {
+          "port": 6379,
+          "linkPort": 8082,
+          "path": "/",
+          "probe": "redis-commander",
+          "name": {
+            "ro": "Redis",
+            "en": "Redis"
+          },
+          "what": {
+            "ro": "Sesiunile de autentificare și contoarele limitării de cereri. Se deschide în Redis Commander, doar pentru citire.",
+            "en": "Login sessions and rate-limit counters. Opens in Redis Commander, read-only."
+          },
+          "login": {
+            "template": "redisLogin",
+            "env": {
+              "password": "REDIS_PASSWORD"
+            }
+          }
+        },
+        {
+          "port": 6380,
+          "linkPort": 8082,
+          "path": "/",
+          "probe": "redis-commander",
+          "name": {
+            "ro": "Redis (cache)",
+            "en": "Redis (cache)"
+          },
+          "what": {
+            "ro": "Cache-ul căutării publice: răspunsul pe număr, șters la fiecare scanare a lui. Evacuează liber, nu se salvează pe disc. Tot în Redis Commander, ca „cache”.",
+            "en": "The public lookup's cache: the answer per number, dropped whenever it is scanned. Evicts freely, nothing on disk. Also in Redis Commander, as \"cache\"."
+          },
+          "login": {
+            "template": "cacheRedisLogin",
+            "env": {
+              "password": "CACHE_REDIS_PASSWORD"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

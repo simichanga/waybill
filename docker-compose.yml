@@ -1,0 +1,385 @@
+services:
+  app:
+    build:
+      context: ./backend
+    # Unpublished: Tomcat trusts X-Forwarded-For from private ranges, Docker's gateway included.
+    environment:
+      # The image defaults to prod. Dev runs the plain application.yml, like the tests.
+      SPRING_PROFILES_ACTIVE: default
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      CACHE_REDIS_HOST: cache-redis
+      CACHE_REDIS_PORT: 6379
+      CACHE_REDIS_PASSWORD: ${CACHE_REDIS_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # Browsers and iss use the public URL; the app itself talks to Keycloak on the compose network.
+      KEYCLOAK_ISSUER_URI: ${PUBLIC_URL:-http://localhost}/auth/realms/awb-dev
+      KEYCLOAK_INTERNAL_URI: http://keycloak:8080/auth/realms/awb-dev
+      KEYCLOAK_WEB_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET}
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      # Dev data, mounted below. Not in the image, so a prod deploy can't load it.
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,filesystem:/seed
+    volumes:
+      - ./backend/src/dev/db/seed:/seed:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cache-redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    healthcheck:
+      # Liveness, not overall health: that goes 503 whenever Redis is down.
+      # bash because the image has no curl/wget and its sh (dash) has no /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /actuator/health/liveness HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          # 75% of this is heap (MaxRAMPercentage); the rest covers metaspace and threads.
+          memory: 1g
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      # Every tool port below binds loopback only: the machine is on a
+      # tailnet and LANs, and these have no login or a default one.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # 18's image keeps data under /var/lib/postgresql/18/docker and refuses a
+      # mount at the old .../data. One volume per major version, since a new
+      # major can't open the old files (docs/infrastructure.md has the upgrade).
+      - postgres-18-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP on purpose: on a fresh volume the entrypoint runs a temporary
+      # server that only listens on the socket, and a socket check passes
+      # while it is still creating the databases and about to shut down.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      # redis-cli reads this, so the healthcheck below can log in.
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  # The lookup cache (architecture.md, "Cache"). Apart from the one above because
+  # that one must never evict a session, while this one should evict freely: LRU over
+  # every key, nothing written to disk, so no volume.
+  cache-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${CACHE_REDIS_PASSWORD}", "--maxmemory", "192mb",
+              "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    environment:
+      REDISCLI_AUTH: ${CACHE_REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          # Above maxmemory, for Redis's own overhead.
+          memory: 256m
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      # The image's plugins plus the shovel, for moving parked scans back from
+      # tracking.scans.dead ("Move messages" on the queue page).
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          # Rabbit blocks publishers past 40% of this, and idles near 150 MB.
+          memory: 1g
+
+  keycloak:
+    # Stock Keycloak plus the login theme (keycloak/theme).
+    build:
+      context: ./keycloak
+    command: start-dev --import-realm
+    environment:
+      # Its own database in our Postgres, so accounts survive a rebuild. The
+      # realm file is imported only while the realm doesn't exist yet (README).
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${DB_USER}
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Public URL under the proxy. Pins the issuer and every link Keycloak
+      # renders, whichever address reached it.
+      KC_HOSTNAME: ${PUBLIC_URL:-http://localhost}/auth
+      # Read by the realm import for awb-web's redirect URIs.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost}
+      KC_HTTP_RELATIVE_PATH: /auth
+      # The admin console lives here, not on the public origin (caddy/Caddyfile).
+      KC_HOSTNAME_ADMIN: http://localhost:8180/auth
+      # Not published, so these headers only come from inside the compose network.
+      KC_PROXY_HEADERS: xforwarded
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./keycloak/realm-awb-dev.json:/opt/keycloak/data/import/realm-awb-dev.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # No curl/wget in this image, so just check the port accepts a connection.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      # The first boot creates the schema and imports the realm, which took
+      # 45s on a fast machine. Failures inside this window don't count, so a
+      # slow laptop doesn't make `up` give up on a Keycloak that is still starting.
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+
+  web:
+    build:
+      context: ./frontend
+    # Unpublished, only reachable through the edge proxy like the app.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    ports:
+      - "80:80"
+    environment:
+      # host.docker.internal:5173 to proxy the Vite dev server instead, see the README.
+      WEB_UPSTREAM: ${WEB_UPSTREAM:-web:80}
+    # Docker Desktop resolves host.docker.internal on its own, Linux needs this.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      app:
+        condition: service_started
+      keycloak:
+        condition: service_started
+      web:
+        condition: service_started
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+
+  # Dev mail catcher: Keycloak's verification and password reset emails land
+  # here instead of going out. Web UI on 8025.
+  mailpit:
+    image: axllent/mailpit:v1.32.0
+    ports:
+      - "127.0.0.1:8025:8025"
+      # SMTP, so staging on this machine (deploy/compose.yml) can send here too.
+      - "127.0.0.1:1025:1025"
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+  # Dev tools page (devtools/): links to every tool below, with the dev
+  # logins. On its own port like the tools, never on the app's origin.
+  devtools:
+    image: caddy:2.11.9-alpine
+    environment:
+      # Shown on the page, so only the logins it needs, never all of .env.
+      KEYCLOAK_ADMIN_USER: ${KEYCLOAK_ADMIN_USER}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      GRAFANA_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GRAFANA_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      CACHE_REDIS_PASSWORD: ${CACHE_REDIS_PASSWORD}
+    volumes:
+      - ./devtools/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./devtools/site:/srv:ro
+    ports:
+      - "127.0.0.1:8000:80"
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+
+  # Developer docs (docs/site): the root README and docs/ as a site. Built from
+  # the repo root so the README is in the context, see the Dockerfile.
+  docs:
+    build:
+      context: .
+      dockerfile: docs/site/Dockerfile
+    ports:
+      - "127.0.0.1:8083:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/docs/README"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 32m
+
+  # Read-only browsers for the dev tools page: neither Postgres nor Redis
+  # has a web UI of its own.
+  pgweb:
+    image: sosedoff/pgweb:0.17.0
+    command: ["--readonly"]
+    environment:
+      PGWEB_DATABASE_URL: postgres://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}?sslmode=disable
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+
+  redis-commander:
+    image: ghcr.io/joeferner/redis-commander:0.9.1
+    environment:
+      REDIS_HOSTS: local:redis:6379:0:${REDIS_PASSWORD},cache:cache-redis:6379:0:${CACHE_REDIS_PASSWORD}
+      READ_ONLY: "true"
+    ports:
+      - "127.0.0.1:8082:8081"
+    depends_on:
+      redis:
+        condition: service_healthy
+      cache-redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+  zipkin:
+    image: openzipkin/zipkin:3.6.1
+    environment:
+      # In-memory storage keeps up to MEM_MAX_SPANS (500000 by default) in the
+      # image's 160 MB heap, so with every request traced it ran out after about
+      # a day and exited. A bigger heap and a cap it can hold; the oldest traces go.
+      JAVA_OPTS: -Xms384m -Xmx384m -XX:+ExitOnOutOfMemoryError
+      MEM_MAX_SPANS: "100000"
+    ports:
+      - "127.0.0.1:9411:9411"
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      # Runs on port 3001, not Grafana's default 3000.
+      # Something else on my host already had 3000 and Docker
+      # lost that bind race silently instead of erroring.
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - prometheus
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+volumes:
+  caddy-data:
+  postgres-18-data:
+  redis-data:
+  rabbitmq-data:
+  prometheus-data:
+  grafana-data:

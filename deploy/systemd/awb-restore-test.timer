@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily AWB restore test
+
+[Timer]
+# After the dump, so it tests the one just taken.
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

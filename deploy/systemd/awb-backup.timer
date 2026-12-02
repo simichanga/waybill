@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly AWB database dump
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+# A run missed while the host was down happens at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

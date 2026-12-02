@@ -1,0 +1,176 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+# Actions are pinned by commit like the Trivy image below: a tag can be moved.
+# The comment says which release the commit is.
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Build and test
+        working-directory: backend
+        run: |
+          ./mvnw -B clean verify
+
+      # Fails on HIGH/CRITICAL CVEs that have a fix available. The image is pinned
+      # by digest rather than used through an action, so a moved tag can't change what runs.
+      - name: Scan dependencies
+        run: |
+          docker run --rm -i --entrypoint sh \
+            aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08 \
+            -c 'cat > /tmp/bom.json && trivy sbom --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /tmp/bom.json' \
+            < backend/target/classes/META-INF/sbom/application.cdx.json
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # tsc -b type-checks before vite builds, so a type error fails here.
+      - name: Type-check and build
+        run: npm run build
+
+      # Fails on HIGH/CRITICAL advisories in what ships to the browser.
+      - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  keycloak-theme:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: keycloak/theme
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: keycloak/theme/package-lock.json
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Type-check, Vite build, then the jar (keycloakify runs Maven, which the runner has).
+      - name: Build the theme jar
+        run: npm run build-keycloak-theme
+
+      - name: Audit dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  docs:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs/site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: docs/site/package-lock.json
+
+      - run: npm ci
+
+      # VitePress fails the build on a link to a page that doesn't exist, so this
+      # is also the link check for every Markdown file in the repo.
+      - name: Build the site
+        run: npm run build
+
+      # Without --omit=dev: VitePress and its dev server are what developers run.
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+  # The images that ship. Docs and devtools are dev only and aren't built here.
+  images:
+    # Waits for the jobs that test what goes into the images, so nothing
+    # untested gets pushed.
+    needs: [verify, frontend, keycloak-theme]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: app
+            context: backend
+          - name: keycloak
+            context: keycloak
+          - name: web
+            context: frontend
+          # Tagged by the git tree of postgres/ instead of the commit, so a
+          # deploy only restarts the database when its image changed.
+          - name: postgres
+            context: postgres
+            tag: tree
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Tagged by full commit SHA only. Release tags are added by release.yml
+      # to an image built here, so a release is the image CI tested.
+      - name: Build
+        run: |
+          tag=$GITHUB_SHA
+          [[ "${{ matrix.tag }}" == tree ]] && tag=$(git rev-parse "HEAD:${{ matrix.context }}")
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/awb-${{ matrix.name }}:$tag"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build \
+            --build-arg COMMIT="$GITHUB_SHA" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t "$image" ${{ matrix.context }}
+
+      # OS packages and whatever the base image bundles. Same gate as the SBOM
+      # scan; findings only an upstream release can fix go in trivy-ignore.yaml.
+      # The ignore file goes in on stdin like the SBOM, so this also works under act.
+      - name: Scan the image
+        run: |
+          docker run --rm -i -e IMAGE --entrypoint sh \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.67.2@sha256:e2b22eac59c02003d8749f5b8d9bd073b62e30fefaef5b7c8371204e0a4b0c08 \
+            -c 'cat > /tmp/ignore.yaml && trivy image --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --ignorefile /tmp/ignore.yaml "$IMAGE"' \
+            < .github/trivy-ignore.yaml
+
+      # Not from act: a local run would push a working-tree build under a real SHA.
+      - name: Push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && !env.ACT
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          # A tree tag already pushed stays as it is: hosts run it, and this
+          # build of the same files isn't byte for byte the same image.
+          if [[ "${{ matrix.tag }}" == tree ]] && docker manifest inspect "$IMAGE" >/dev/null 2>&1; then
+            echo "$IMAGE is already pushed"
+            exit 0
+          fi
+          docker push "$IMAGE"

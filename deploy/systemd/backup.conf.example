@@ -1,0 +1,5 @@
+# /etc/awb/backup.conf, read by awb-backup.service and awb-restore-test.service.
+# The checkout is the one deploys run from, so the scripts match what runs.
+AWB_CHECKOUT=/opt/awb
+AWB_ENV_FILE=/etc/awb/awb.env
+AWB_PROJECT=awb

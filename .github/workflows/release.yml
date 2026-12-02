@@ -1,0 +1,30 @@
+name: Release
+
+# A vX.Y.Z tag adds the release version to the images CI already built and
+# scanned for that commit. Nothing is rebuilt, so a release is the image that
+# was tested. Tag only commits on master whose CI run has finished: if the SHA
+# image isn't there yet, this fails and can be re-run.
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  tag-images:
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Add the release tag
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Not a vX.Y.Z tag: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          # Copies the manifest in the registry, no pull or push of layers.
+          for name in app keycloak web; do
+            docker buildx imagetools create \
+              -t "$registry/awb-$name:$version" "$registry/awb-$name:$GITHUB_SHA"
+          done
