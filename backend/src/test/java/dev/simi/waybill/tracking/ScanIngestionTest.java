@@ -4,11 +4,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import dev.simi.waybill.tracking.ScanRepository.ItemRef;
 import dev.simi.waybill.tracking.ScanRepository.Written;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,12 +51,30 @@ class ScanIngestionTest {
 		Scan posted = scan(A, POSTED, T.plusSeconds(60), T);
 		Scan sorted = scan(B, ARRIVED_AT_SORTING_CENTRE, T, T);
 
-		assertThat(ScanIngestion.births(List.of(posted, sorted, announced), Set.of())).containsExactly(announced);
+		assertThat(ScanIngestion.births(List.of(posted, sorted, announced), Map.of())).containsExactly(announced);
 	}
 
 	@Test
 	void aKnownNumberIsNotBornAgain() {
-		assertThat(ScanIngestion.births(List.of(scan(A, POSTED, T, T)), Set.of(A.code()))).isEmpty();
+		assertThat(ScanIngestion.births(List.of(scan(A, POSTED, T, T)), Map.of(A.code(), item(T)))).isEmpty();
+	}
+
+	@Test
+	void aNumberIsBornAgainOnceItsItemHasLivedOut() {
+		Scan posted = scan(A, POSTED, T, T);
+		ItemRef old = item(T.minus(ScanIngestion.MAX_ITEM_LIFE));
+
+		assertThat(ScanIngestion.births(List.of(posted), Map.of(A.code(), old))).containsExactly(posted);
+	}
+
+	@Test
+	void anItemClaimsItsNumberForItsLifeOnly() {
+		Scan scan = scan(A, ARRIVED_AT_SORTING_CENTRE, T, T);
+		Instant born = T.minus(ScanIngestion.MAX_ITEM_LIFE);
+
+		assertThat(ScanIngestion.claims(item(born.plusMillis(1)), scan)).isTrue();
+		assertThat(ScanIngestion.claims(item(born), scan)).isFalse();
+		assertThat(ScanIngestion.claims(null, scan)).isFalse();
 	}
 
 	@Test
@@ -83,6 +102,11 @@ class ScanIngestionTest {
 
 	private static Scan scan(AwbNumber number, EventType type, Instant occurredAt, Instant receivedAt) {
 		return new Scan(EventSource.HANDHELD, UuidV7.now(), number, type, occurredAt, 120, null, receivedAt);
+	}
+
+	private static ItemRef item(Instant createdAt) {
+		UUID id = UuidV7.at(createdAt);
+		return new ItemRef(id, UuidV7.monthOf(id));
 	}
 
 }

@@ -4,9 +4,10 @@ package dev.simi.waybill.tracking;
 enum LateEventReason {
 
 	/**
-	 * No item has this number: not created yet, never created here, or archived since.
+	 * No item claims this number at the scan's time: not created yet, never created here,
+	 * archived since, or the newest one is past its life because the number was reused.
 	 * Only a birth event creates an item ({@link EventType#createsItem()}); when one
-	 * does, the item takes over these scans if they fall inside the window.
+	 * does, the item takes over these scans if they fall inside its window.
 	 */
 	NO_ITEM(1),
 

@@ -1335,6 +1335,14 @@ fails whole, so retrying it is always safe.
   was created goes to `late_event` as well: it most likely belongs to the
   number's previous item. 30 days is longer than a device stays offline
   and far shorter than the 12-month reuse window.
+- An item claims its number for 180 days after its birth event. A scan
+  from later than that is for the number's next use: a birth event creates
+  a new item, any other scan goes to `late_event` until one does.
+  Otherwise a reused number's scans would land on the old item for as long
+  as that stays in Postgres (no archive run yet, or a legal hold). 180
+  days is longer than a return or a customs hold takes and well inside the
+  12-month reuse window. A constant, like the 30 days, so every instance
+  puts a scan on the same item.
 - Clock skew: an `occurred_at` more than 10 minutes after `received_at` is
   clamped to `received_at`, and the device's time is kept in
   `device_occurred_at` for staff. Chosen over flagging (a second status

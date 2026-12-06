@@ -264,11 +264,7 @@ class ScanIngestionTests {
 	@Test
 	void aReusedNumberStartsANewItem() {
 		AwbNumber number = newNumber();
-		Instant thirteenMonthsAgo = NOW.atOffset(ZoneOffset.UTC).minusMonths(13).toInstant();
-		jdbc.sql("SELECT tracking.ensure_partitions(3, :from)")
-			.param("from", LocalDate.ofInstant(thirteenMonthsAgo, ZoneOffset.UTC))
-			.query(Integer.class)
-			.single();
+		Instant thirteenMonthsAgo = monthsAgo(13);
 		ingestion.ingest(List.of(scan(number, POSTED, thirteenMonthsAgo),
 				scan(number, DELIVERED, thirteenMonthsAgo.plus(Duration.ofDays(2)))));
 
@@ -282,6 +278,25 @@ class ScanIngestionTests {
 		TrackedItem item = lookup.findByNumber(number).orElseThrow();
 		assertThat(item.statusOccurredAt()).isEqualTo(NOW);
 		assertThat(item.events()).extracting(TrackedItem.TimelineEvent::type).containsExactly(POSTED);
+	}
+
+	// The old item can't take the new parcel's scans either, so until the new birth scan
+	// shows up they wait in late_event, the same as for a number we've never seen.
+	@Test
+	void aScanForAReusedNumberWaitsForItsBirthScan() {
+		AwbNumber number = newNumber();
+		ingestion.ingest(List.of(scan(number, POSTED, monthsAgo(13))));
+
+		IngestionResult early = ingestion.ingest(List.of(scan(number, ARRIVED_AT_SORTING_CENTRE, NOW)));
+
+		assertThat(early.late()).isEqualTo(1);
+		assertThat(lateReasons(number)).containsExactly(LateEventReason.NO_ITEM);
+
+		ingestion.ingest(List.of(scan(number, POSTED, NOW.minusSeconds(3600))));
+
+		assertThat(lateReasons(number)).isEmpty();
+		assertThat(lookup.findByNumber(number).orElseThrow().events()).extracting(TrackedItem.TimelineEvent::type)
+			.containsExactly(POSTED, ARRIVED_AT_SORTING_CENTRE);
 	}
 
 	@Test
@@ -315,6 +330,16 @@ class ScanIngestionTests {
 			.param("code", number.code())
 			.query((rs, row) -> LateEventReason.fromCode(rs.getShort(1)))
 			.list();
+	}
+
+	// That many months back, with partitions there for an item to go in.
+	private Instant monthsAgo(int months) {
+		Instant then = NOW.atOffset(ZoneOffset.UTC).minusMonths(months).toInstant();
+		jdbc.sql("SELECT tracking.ensure_partitions(3, :from)")
+			.param("from", LocalDate.ofInstant(then, ZoneOffset.UTC))
+			.query(Integer.class)
+			.single();
+		return then;
 	}
 
 	static Scan scan(AwbNumber number, EventType type, Instant occurredAt) {

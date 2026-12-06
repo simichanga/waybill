@@ -44,6 +44,14 @@ class ScanIngestion {
 	 */
 	static final Duration MAX_BEFORE_ITEM = Duration.ofDays(30);
 
+	/**
+	 * How long an item claims its number after its birth. A scan from later than that
+	 * belongs to the number's next use: a birth event starts a new item, anything else
+	 * waits in late_event for one. Longer than a return or a customs hold takes, and well
+	 * inside the 12 months before a number may be reused.
+	 */
+	static final Duration MAX_ITEM_LIFE = Duration.ofDays(180);
+
 	private static final Comparator<Scan> BY_EVENT_ORDER = Comparator.comparing(Scan::effectiveOccurredAt)
 		.thenComparing(scan -> scan.type().precedence());
 
@@ -105,8 +113,10 @@ class ScanIngestion {
 
 		Set<String> codes = accepted.stream().map(scan -> scan.number().code()).collect(Collectors.toSet());
 		Map<String, ItemRef> items = new HashMap<>(repository.resolve(codes));
-		Set<String> unknown = new HashSet<>(codes);
-		unknown.removeAll(items.keySet());
+		Set<String> unknown = accepted.stream()
+			.filter(scan -> !claims(items.get(scan.number().code()), scan))
+			.map(scan -> scan.number().code())
+			.collect(Collectors.toSet());
 		if (!unknown.isEmpty()) {
 			// Held to commit, so a batch creating one of these numbers and a batch
 			// parking a scan for it as late see each other's work: whichever comes
@@ -114,7 +124,7 @@ class ScanIngestion {
 			repository.lockNumbers(unknown);
 			items.putAll(repository.resolve(unknown));
 		}
-		List<Scan> births = births(accepted, items.keySet());
+		List<Scan> births = births(accepted, items);
 		List<Adopted> adopted = List.of();
 		if (!births.isEmpty()) {
 			List<String> born = births.stream().map(scan -> scan.number().code()).toList();
@@ -129,7 +139,7 @@ class ScanIngestion {
 		for (Scan scan : accepted) {
 			Integer facilityId = scan.facilityCode() == null ? null : facilities.get(scan.facilityCode());
 			ItemRef item = items.get(scan.number().code());
-			if (item == null) {
+			if (!claims(item, scan)) {
 				lateEvents.add(new LateRow(scan, LateEventReason.NO_ITEM, facilityId));
 			}
 			else if (scan.effectiveOccurredAt().isBefore(item.createdAt().minus(MAX_BEFORE_ITEM))) {
@@ -169,16 +179,21 @@ class ScanIngestion {
 				Set.copyOf(changed));
 	}
 
+	/** Whether the item still claims its number at the time of the scan. */
+	static boolean claims(ItemRef item, Scan scan) {
+		return item != null && scan.effectiveOccurredAt().isBefore(item.createdAt().plus(MAX_ITEM_LIFE));
+	}
+
 	/**
 	 * The late scans a newly created item takes over: those that arrived before its birth
-	 * scan, and not from too long before it, the same window as for any scan.
+	 * scan and fall inside its window, the same as for any scan.
 	 */
 	static List<Adopted> adoptable(List<Adopted> late, Map<String, ItemRef> items) {
 		List<Adopted> adoptable = new ArrayList<>(late.size());
 		for (Adopted candidate : late) {
 			ItemRef item = items.get(candidate.event().scan().number().code());
 			Scan scan = candidate.event().scan();
-			if (item != null && !scan.effectiveOccurredAt().isBefore(item.createdAt().minus(MAX_BEFORE_ITEM))) {
+			if (claims(item, scan) && !scan.effectiveOccurredAt().isBefore(item.createdAt().minus(MAX_BEFORE_ITEM))) {
 				adoptable
 					.add(new Adopted(candidate.lateId(), new EventRow(scan, item, candidate.event().facilityId())));
 			}
@@ -187,12 +202,13 @@ class ScanIngestion {
 	}
 
 	/**
-	 * For each number with no item yet, the scan to create it from: its earliest birth
-	 * event. Scans of other types for that number go to late_event until one arrives.
+	 * For each number with no item claiming it at the time, the scan to create one from:
+	 * its earliest birth event. Scans of other types for that number go to late_event
+	 * until one arrives.
 	 */
-	static List<Scan> births(List<Scan> scans, Set<String> known) {
+	static List<Scan> births(List<Scan> scans, Map<String, ItemRef> items) {
 		return scans.stream()
-			.filter(scan -> scan.type().createsItem() && !known.contains(scan.number().code()))
+			.filter(scan -> scan.type().createsItem() && !claims(items.get(scan.number().code()), scan))
 			.collect(Collectors.toMap(scan -> scan.number().code(), scan -> scan, BinaryOperator.minBy(BY_EVENT_ORDER)))
 			.values()
 			.stream()
