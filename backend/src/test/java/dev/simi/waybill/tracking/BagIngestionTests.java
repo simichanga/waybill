@@ -26,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static dev.simi.waybill.tracking.EventType.ANNOUNCED_ELECTRONICALLY;
 import static dev.simi.waybill.tracking.EventType.ARRIVED_AT_SORTING_CENTRE;
 import static dev.simi.waybill.tracking.EventType.DEPARTED_SORTING_CENTRE;
+import static dev.simi.waybill.tracking.EventType.DELIVERED;
 import static dev.simi.waybill.tracking.EventType.POSTED;
 import static dev.simi.waybill.tracking.ScanIngestionTests.newNumber;
 import static dev.simi.waybill.tracking.ScanIngestionTests.scan;
@@ -190,6 +191,37 @@ class BagIngestionTests {
 	}
 
 	@Test
+	void aScanOfAnotherClientsBagWritesNothing() {
+		List<AwbNumber> items = announced(2);
+		String bag = newBagCode();
+		bags.close(closing(bag, items, "acme"));
+
+		ScanResult result = bags.scan(bagScan(bag, DELIVERED, NOW.minusSeconds(60), "other"));
+
+		assertThat(result.outcome()).isEqualTo(ScanOutcome.NOT_OWNER);
+		assertThat(eventsInBag(bag)).isZero();
+		assertThat(lookup.findByNumber(items.get(0)).orElseThrow().status()).isNotEqualTo(TrackingStatus.DELIVERED);
+	}
+
+	// A scan can beat the closing, and then nobody knows the owner yet. The closing
+	// settles it: the owner's held scans land, anyone else's are dropped.
+	@Test
+	void aHeldScanFromAnotherClientIsDroppedWhenTheOwnerCloses() {
+		List<AwbNumber> items = announced(2);
+		String bag = newBagCode();
+		bags.scan(bagScan(bag, DELIVERED, NOW.minusSeconds(120), "other"));
+		bags.scan(bagScan(bag, DEPARTED_SORTING_CENTRE, NOW.minusSeconds(60), "acme"));
+		assertThat(held(bag)).isEqualTo(2);
+
+		ClosingResult closed = bags.close(closing(bag, items, "acme"));
+
+		assertThat(closed.expanded().written()).isEqualTo(2);
+		assertThat(held(bag)).isZero();
+		assertThat(lookup.findByNumber(items.get(0)).orElseThrow().events()).extracting(TrackedItem.TimelineEvent::type)
+			.containsExactly(ANNOUNCED_ELECTRONICALLY, DEPARTED_SORTING_CENTRE);
+	}
+
+	@Test
 	void anUnknownFacilityIsRejected() {
 		String bag = newBagCode();
 		BagScan scan = new BagScan(EventSource.HANDHELD, UuidV7.now(), bag, ARRIVED_AT_SORTING_CENTRE,
@@ -232,6 +264,15 @@ class BagIngestionTests {
 
 	private static BagScan bagScan(String code, EventType type, Instant occurredAt) {
 		return new BagScan(EventSource.HANDHELD, UuidV7.now(), code, type, occurredAt, 120, FACILITY, NOW);
+	}
+
+	private static BagClosing closing(String code, List<AwbNumber> items, String clientId) {
+		return new BagClosing(EventSource.INTEGRATOR, UuidV7.now(), code, NOW.minusSeconds(600), 120, FACILITY, NOW,
+				items, clientId);
+	}
+
+	private static BagScan bagScan(String code, EventType type, Instant occurredAt, String clientId) {
+		return new BagScan(EventSource.INTEGRATOR, UuidV7.now(), code, type, occurredAt, 120, FACILITY, NOW, clientId);
 	}
 
 	private UUID bagId(String code) {

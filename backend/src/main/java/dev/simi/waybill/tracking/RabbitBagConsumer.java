@@ -17,7 +17,6 @@ import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
-import dev.simi.waybill.tracking.BagIngestion.ScanOutcome;
 import dev.simi.waybill.tracking.RabbitScanConsumer.Reason;
 
 /**
@@ -133,7 +132,11 @@ class RabbitBagConsumer {
 				case UNKNOWN_FACILITY -> Reason.UNKNOWN_FACILITY;
 			};
 		}
-		return bags.scan((BagScan) read).outcome() == ScanOutcome.UNKNOWN_FACILITY ? Reason.UNKNOWN_FACILITY : null;
+		return switch (bags.scan((BagScan) read).outcome()) {
+			case EXPANDED, HELD -> null;
+			case UNKNOWN_FACILITY -> Reason.UNKNOWN_FACILITY;
+			case NOT_OWNER -> Reason.NOT_BAG_OWNER;
+		};
 	}
 
 	// Confirmed before the original is acked, as for scans.

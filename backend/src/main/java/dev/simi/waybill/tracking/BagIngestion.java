@@ -29,6 +29,9 @@ import dev.simi.waybill.tracking.ScanIngestion.IngestionResult;
  * each its own transaction. A failure part way leaves the earlier chunks written, and the
  * retry writes only the rest: every chunk dedups on the bag scan's id per item.
  * <p>
+ * A bag belongs to the API client that closed it, and only that client's scans of it are
+ * expanded; scans from our own sources carry no client and expand on any bag.
+ * <p>
  * Call it outside any transaction. Each step commits on its own, which is what bounds a
  * transaction's locks; inside a caller's transaction they would all join it.
  */
@@ -56,7 +59,7 @@ class BagIngestion {
 		this.outcomes = Map.of("closed", outcome(meterRegistry, "closed"), "duplicate",
 				outcome(meterRegistry, "duplicate"), "conflict", outcome(meterRegistry, "conflict"), "rejected",
 				outcome(meterRegistry, "rejected"), "held", outcome(meterRegistry, "held"), "expanded",
-				outcome(meterRegistry, "expanded"));
+				outcome(meterRegistry, "expanded"), "not_owner", outcome(meterRegistry, "not_owner"));
 	}
 
 	private static Counter outcome(MeterRegistry meterRegistry, String outcome) {
@@ -95,6 +98,14 @@ class BagIngestion {
 		BagRef bag = bags.find(closing.code()).orElseThrow();
 		Expansion expanded = Expansion.NONE;
 		for (Held held : bags.held(closing.code())) {
+			if (!mayScan(bag, held.scan())) {
+				// Nothing to keep it for: the bag will never be this client's.
+				log.warn("held scan {} of bag {} came from client {}, not the bag's owner; dropped", held.id(),
+						closing.code(), held.scan().clientId());
+				count("not_owner");
+				bags.deleteHeld(List.of(held.id()));
+				continue;
+			}
 			Expansion one;
 			try {
 				one = expand(bag, held.scan());
@@ -135,8 +146,20 @@ class BagIngestion {
 			count("held");
 			return new ScanResult(ScanOutcome.HELD, Expansion.NONE);
 		}
+		if (!mayScan(bag.get(), scan)) {
+			count("not_owner");
+			return new ScanResult(ScanOutcome.NOT_OWNER, Expansion.NONE);
+		}
 		Expansion expanded = expand(bag.get(), scan);
 		return new ScanResult(expanded.rejected() ? ScanOutcome.UNKNOWN_FACILITY : ScanOutcome.EXPANDED, expanded);
+	}
+
+	/**
+	 * Whether the scan may land on the bag's items: an API client's only on bags it
+	 * closed, one of our own sources' on any bag.
+	 */
+	static boolean mayScan(BagRef bag, BagScan scan) {
+		return scan.clientId() == null || scan.clientId().equals(bag.clientId());
 	}
 
 	private Expansion expand(BagRef bag, BagScan scan) {
@@ -182,6 +205,9 @@ class BagIngestion {
 
 		/** No manifest yet; expanded when it arrives. */
 		HELD,
+
+		/** Another client closed the bag. */
+		NOT_OWNER,
 
 		UNKNOWN_FACILITY
 

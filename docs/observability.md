@@ -81,8 +81,8 @@ Every endpoint gets request metrics with no code:
 | `tracking_partitions_months_ready` | Future months with tracking partitions in place (`PartitionMaintenance`). Below 2 means a month is about to have nowhere to write events. NaN until the first check |
 | `tracking_partitions_check_failures_total` | Partition checks that failed, for example on a lock timeout |
 | `tracking_ingest_scans_total` | Scans ingested, by `outcome`: `written`, `duplicate` (a retry or a repeat), `late` (to `late_event`), `rejected` (unknown facility) (`ScanIngestion`) |
-| `tracking_ingest_bags_total` | Bag closings and bag scans, by `outcome`: `closed`, `duplicate` (the same closing again), `conflict` (another closing under a used code, needs a person), `held` (scan before its manifest), `expanded`, `rejected` (unknown facility, or a held scan the database refused) (`BagIngestion`) |
-| `tracking_ingest_parked_total` | Scans parked on `tracking.scans.dead` and bag messages on `tracking.bags.dead`, by `reason` (`malformed`, `unknown-facility`, `unwritable`, `bag-conflict`). Anything above zero needs a person (`RabbitScanConsumer`, `RabbitBagConsumer`) |
+| `tracking_ingest_bags_total` | Bag closings and bag scans, by `outcome`: `closed`, `duplicate` (the same closing again), `conflict` (another closing under a used code, needs a person), `held` (scan before its manifest), `expanded`, `rejected` (unknown facility, or a held scan the database refused), `not_owner` (a scan of a bag another client closed) (`BagIngestion`) |
+| `tracking_ingest_parked_total` | Scans parked on `tracking.scans.dead` and bag messages on `tracking.bags.dead`, by `reason` (`malformed`, `unknown-facility`, `unwritable`, `bag-conflict`, `not-bag-owner`). Anything above zero needs a person (`RabbitScanConsumer`, `RabbitBagConsumer`) |
 | `tracking_ingest_batch_size` | Scans per batch taken off the queue |
 | `tracking_ingest_batch_seconds` | Time to write and ack a batch, retries included |
 | `tracking_ingest_batch_retries_total` | Batch attempts that failed and are retried in place. Rising steadily means a consumer is stuck: the database away, or an unclassified failure |

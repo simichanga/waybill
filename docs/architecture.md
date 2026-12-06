@@ -192,7 +192,8 @@ picture.
   scan consumer's rules: malformed (a birth type on a bag scan
   included), unknown facility and a database refusal park it, anything
   else retries in place. A closing under a code another closing already
-  used is parked as `bag-conflict`. Retrying or replaying is safe since
+  used is parked as `bag-conflict`, and a scan of a bag another client
+  closed as `not-bag-owner`. Retrying or replaying is safe since
   every chunk dedups per item. If the database ever refuses a held scan
   while a closing drains it, the scan stays held and the closing stands:
   parking the closing would fail the same way on every replay. Not
@@ -1335,6 +1336,14 @@ fails whole, so retrying it is always safe.
   was created goes to `late_event` as well: it most likely belongs to the
   number's previous item. 30 days is longer than a device stays offline
   and far shorter than the 12-month reuse window.
+- An item claims its number for 180 days after its birth event. A scan
+  from later than that is for the number's next use: a birth event creates
+  a new item, any other scan goes to `late_event` until one does.
+  Otherwise a reused number's scans would land on the old item for as long
+  as that stays in Postgres (no archive run yet, or a legal hold). 180
+  days is longer than a return or a customs hold takes and well inside the
+  12-month reuse window. A constant, like the 30 days, so every instance
+  puts a scan on the same item.
 - Clock skew: an `occurred_at` more than 10 minutes after `received_at` is
   clamped to `received_at`, and the device's time is kept in
   `device_occurred_at` for staff. Chosen over flagging (a second status
@@ -1389,6 +1398,15 @@ fails whole, so retrying it is always safe.
   expands anything left held; a different closing under a used code is a
   conflict for staff. `tracking.ingest.bags` counts closings and bag
   scans by outcome.
+- A bag belongs to the API client that closed it (`bag.client_id`, null
+  for our own sources), and only that client's scans of it land on its
+  items. Otherwise anyone who learns a bag code could mark every parcel in
+  it delivered. The endpoint refuses a scan of a bag someone else already
+  closed, so the caller hears about it; ingestion checks again for one
+  that slips past while the closing is in flight and parks it. A held scan
+  whose bag turns out to be someone else's is dropped when the closing
+  arrives. Our own sources carry no client and can scan any bag. Per-item
+  writes aren't scoped yet: any client can still write to any number.
 - Integrators send scans to `POST /api/v1/tracking/events`, up to 1000 a
   request, and get `202` once the broker has confirmed every one (`503`
   otherwise; a retry is safe). The request is all or nothing. Besides its

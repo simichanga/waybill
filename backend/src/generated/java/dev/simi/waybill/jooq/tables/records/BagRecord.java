@@ -147,6 +147,20 @@ public class BagRecord extends UpdatableRecordImpl<BagRecord> {
         return (Short) get(8);
     }
 
+    /**
+     * Setter for <code>tracking.bag.client_id</code>.
+     */
+    public void setClientId(String value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>tracking.bag.client_id</code>.
+     */
+    public String getClientId() {
+        return (String) get(9);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -170,7 +184,7 @@ public class BagRecord extends UpdatableRecordImpl<BagRecord> {
     /**
      * Create a detached, initialised BagRecord
      */
-    public BagRecord(OffsetDateTime closedAt, OffsetDateTime receivedAt, UUID id, UUID sourceEventId, String code, Integer facilityId, Integer itemCount, Short utcOffsetMinutes, Short source) {
+    public BagRecord(OffsetDateTime closedAt, OffsetDateTime receivedAt, UUID id, UUID sourceEventId, String code, Integer facilityId, Integer itemCount, Short utcOffsetMinutes, Short source, String clientId) {
         super(Bag.BAG);
 
         setClosedAt(closedAt);
@@ -182,6 +196,7 @@ public class BagRecord extends UpdatableRecordImpl<BagRecord> {
         setItemCount(itemCount);
         setUtcOffsetMinutes(utcOffsetMinutes);
         setSource(source);
+        setClientId(clientId);
         resetTouchedOnNotNull();
     }
 }

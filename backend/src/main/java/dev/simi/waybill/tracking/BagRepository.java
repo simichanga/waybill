@@ -4,12 +4,15 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.jooq.DSLContext;
 import org.jooq.Field;
+import org.jooq.Record4;
 import org.springframework.stereotype.Repository;
 
 import static org.jooq.impl.DSL.any;
@@ -39,11 +42,19 @@ class BagRepository {
 	}
 
 	Optional<BagRef> find(String code) {
-		return dsl.select(BAG.ID, BAG.SOURCE, BAG.SOURCE_EVENT_ID)
+		return dsl.select(BAG.ID, BAG.SOURCE, BAG.SOURCE_EVENT_ID, BAG.CLIENT_ID)
 			.from(BAG)
 			.where(BAG.CODE.eq(code))
-			.fetchOptional(
-					record -> new BagRef(record.value1(), EventSource.fromCode(record.value2()), record.value3()));
+			.fetchOptional(BagRepository::bagRef);
+	}
+
+	/** Of these bag codes, the ones closed by someone other than the client. */
+	Set<String> closedByOthers(Collection<String> codes, String clientId) {
+		return dsl.select(BAG.CODE)
+			.from(BAG)
+			.where(BAG.CODE.eq(any(codes.toArray(String[]::new))))
+			.and(BAG.CLIENT_ID.isDistinctFrom(clientId))
+			.fetchSet(BAG.CODE);
 	}
 
 	/** The bag and its manifest. The caller holds the lock and has found no bag. */
@@ -59,13 +70,14 @@ class BagRepository {
 			.set(BAG.ITEM_COUNT, closing.items().size())
 			.set(BAG.UTC_OFFSET_MINUTES, (short) closing.utcOffsetMinutes())
 			.set(BAG.SOURCE, closing.source().code())
+			.set(BAG.CLIENT_ID, closing.clientId())
 			.execute();
 		Unnest i = new Unnest("i");
 		Field<String> code = i.column(BAG_ITEM.CODE, closing.items().stream().map(AwbNumber::code).toList());
 		dsl.insertInto(BAG_ITEM, BAG_ITEM.BAG_ID, BAG_ITEM.BAG_MONTH, BAG_ITEM.CODE)
 			.select(select(val(id, BAG_ITEM.BAG_ID), val(UuidV7.monthOf(id), BAG_ITEM.BAG_MONTH), code).from(i.table()))
 			.execute();
-		return new BagRef(id, closing.source(), closing.sourceEventId());
+		return new BagRef(id, closing.source(), closing.sourceEventId(), closing.clientId());
 	}
 
 	/** In code order, so expansion chunks are the same on every retry. */
@@ -89,6 +101,7 @@ class BagRepository {
 			.set(HELD_BAG_SCAN.UTC_OFFSET_MINUTES, (short) scan.utcOffsetMinutes())
 			.set(HELD_BAG_SCAN.EVENT_TYPE, scan.type().code())
 			.set(HELD_BAG_SCAN.SOURCE, scan.source().code())
+			.set(HELD_BAG_SCAN.CLIENT_ID, scan.clientId())
 			.onConflictDoNothing()
 			.execute() == 1;
 	}
@@ -98,7 +111,7 @@ class BagRepository {
 		return dsl
 			.select(HELD_BAG_SCAN.ID, HELD_BAG_SCAN.SOURCE, HELD_BAG_SCAN.SOURCE_EVENT_ID, HELD_BAG_SCAN.EVENT_TYPE,
 					HELD_BAG_SCAN.OCCURRED_AT, HELD_BAG_SCAN.UTC_OFFSET_MINUTES, FACILITY.CODE,
-					HELD_BAG_SCAN.RECEIVED_AT)
+					HELD_BAG_SCAN.RECEIVED_AT, HELD_BAG_SCAN.CLIENT_ID)
 			.from(HELD_BAG_SCAN)
 			.leftJoin(FACILITY)
 			.on(FACILITY.ID.eq(HELD_BAG_SCAN.FACILITY_ID))
@@ -107,19 +120,26 @@ class BagRepository {
 			.fetch(record -> new Held(record.value1(),
 					new BagScan(EventSource.fromCode(record.value2()), record.value3(), code,
 							EventType.fromCode(record.value4()), record.value5().toInstant(), record.value6(),
-							record.value7(), record.value8().toInstant())));
+							record.value7(), record.value8().toInstant(), record.value9())));
 	}
 
 	void deleteHeld(List<UUID> ids) {
 		dsl.deleteFrom(HELD_BAG_SCAN).where(HELD_BAG_SCAN.ID.eq(any(ids.toArray(UUID[]::new)))).execute();
 	}
 
+	private static BagRef bagRef(Record4<UUID, Short, UUID, String> record) {
+		return new BagRef(record.value1(), EventSource.fromCode(record.value2()), record.value3(), record.value4());
+	}
+
 	private static OffsetDateTime utc(Instant instant) {
 		return instant.atOffset(ZoneOffset.UTC);
 	}
 
-	/** A bag as expansion needs it, and the closing that made it. */
-	record BagRef(UUID id, EventSource source, UUID sourceEventId) {
+	/**
+	 * A bag as expansion needs it, and the closing that made it. {@code clientId} is the
+	 * API client that owns it, null for one of our own sources' bags.
+	 */
+	record BagRef(UUID id, EventSource source, UUID sourceEventId, String clientId) {
 
 		LocalDate month() {
 			return UuidV7.monthOf(id);

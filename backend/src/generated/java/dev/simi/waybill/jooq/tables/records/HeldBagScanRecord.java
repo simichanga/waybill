@@ -147,6 +147,20 @@ public class HeldBagScanRecord extends UpdatableRecordImpl<HeldBagScanRecord> {
         return (Short) get(8);
     }
 
+    /**
+     * Setter for <code>tracking.held_bag_scan.client_id</code>.
+     */
+    public void setClientId(String value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>tracking.held_bag_scan.client_id</code>.
+     */
+    public String getClientId() {
+        return (String) get(9);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -170,7 +184,7 @@ public class HeldBagScanRecord extends UpdatableRecordImpl<HeldBagScanRecord> {
     /**
      * Create a detached, initialised HeldBagScanRecord
      */
-    public HeldBagScanRecord(OffsetDateTime occurredAt, OffsetDateTime receivedAt, UUID id, UUID sourceEventId, String bagCode, Integer facilityId, Short utcOffsetMinutes, Short eventType, Short source) {
+    public HeldBagScanRecord(OffsetDateTime occurredAt, OffsetDateTime receivedAt, UUID id, UUID sourceEventId, String bagCode, Integer facilityId, Short utcOffsetMinutes, Short eventType, Short source, String clientId) {
         super(HeldBagScan.HELD_BAG_SCAN);
 
         setOccurredAt(occurredAt);
@@ -182,6 +196,7 @@ public class HeldBagScanRecord extends UpdatableRecordImpl<HeldBagScanRecord> {
         setUtcOffsetMinutes(utcOffsetMinutes);
         setEventType(eventType);
         setSource(source);
+        setClientId(clientId);
         resetTouchedOnNotNull();
     }
 }
