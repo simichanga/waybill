@@ -217,6 +217,41 @@ class ScanEventsTests {
 		});
 	}
 
+	// Knowing another client's bag code shouldn't let you write to its parcels. A bag
+	// scan from a client that didn't close the bag gets refused or parked, never
+	// expanded.
+	@Test
+	void aBagScanFromAnotherClientLeavesItsItemsAlone() throws Exception {
+		List<AwbNumber> items = announced(2);
+		String bag = newBagCode();
+		send(BAGS, integrator("acme"),
+				closing("c-1", bag, now(), "RO-B-SC", items.get(0).code(), items.get(1).code()));
+		await().atMost(WAIT)
+			.until(() -> jdbc.sql("SELECT count(*) FROM tracking.bag WHERE code = :code")
+				.param("code", bag)
+				.query(Integer.class)
+				.single() == 1);
+
+		send(integrator("other"), events(bagEvent("d-1", bag, "DELIVERED", now(), "RO-B-SC")));
+		// Then the owner's own scan. One bag consumer works through the queue in order,
+		// so once this one lands the other one has been dealt with.
+		send(integrator("acme"), events(bagEvent("a-1", bag, "ARRIVED_AT_SORTING_CENTRE", now(), "RO-B-SC")));
+
+		await().atMost(WAIT).untilAsserted(() -> {
+			for (AwbNumber number : items) {
+				assertThat(lookup.findByNumber(number).orElseThrow().events()).extracting(TrackedItem.TimelineEvent::type)
+					.contains(EventType.ARRIVED_AT_SORTING_CENTRE);
+			}
+		});
+		for (AwbNumber number : items) {
+			TrackedItem item = lookup.findByNumber(number).orElseThrow();
+			assertThat(item.events()).extracting(TrackedItem.TimelineEvent::type)
+				.as(number.code())
+				.doesNotContain(EventType.DELIVERED);
+			assertThat(item.status()).as(number.code()).isNotEqualTo(TrackingStatus.DELIVERED);
+		}
+	}
+
 	@Test
 	void theSameClosingAgainIsAcceptedAndAnotherOneConflicts() throws Exception {
 		String bag = newBagCode();

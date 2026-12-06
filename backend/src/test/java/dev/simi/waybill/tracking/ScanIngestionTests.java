@@ -2,7 +2,9 @@ package dev.simi.waybill.tracking;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.List;
@@ -254,6 +256,32 @@ class ScanIngestionTests {
 			.single();
 		assertThat(items).isEqualTo(1);
 		assertThat(lookup.findByNumber(number).orElseThrow().events()).hasSize(2);
+	}
+
+	// S10 numbers can be reused after 12 months, and nothing gets archived yet, so the
+	// old item is still there when a number comes back. The new parcel needs its own
+	// item, and the lookup should show the new one.
+	@Test
+	void aReusedNumberStartsANewItem() {
+		AwbNumber number = newNumber();
+		Instant thirteenMonthsAgo = NOW.atOffset(ZoneOffset.UTC).minusMonths(13).toInstant();
+		jdbc.sql("SELECT tracking.ensure_partitions(3, :from)")
+			.param("from", LocalDate.ofInstant(thirteenMonthsAgo, ZoneOffset.UTC))
+			.query(Integer.class)
+			.single();
+		ingestion.ingest(List.of(scan(number, POSTED, thirteenMonthsAgo),
+				scan(number, DELIVERED, thirteenMonthsAgo.plus(Duration.ofDays(2)))));
+
+		ingestion.ingest(List.of(scan(number, POSTED, NOW)));
+
+		int items = jdbc.sql("SELECT count(*) FROM tracking.item_number WHERE code = :code")
+			.param("code", number.code())
+			.query(Integer.class)
+			.single();
+		assertThat(items).as("items holding %s", number.code()).isEqualTo(2);
+		TrackedItem item = lookup.findByNumber(number).orElseThrow();
+		assertThat(item.statusOccurredAt()).isEqualTo(NOW);
+		assertThat(item.events()).extracting(TrackedItem.TimelineEvent::type).containsExactly(POSTED);
 	}
 
 	@Test
