@@ -224,8 +224,7 @@ class ScanEventsTests {
 	void aBagScanFromAnotherClientLeavesItsItemsAlone() throws Exception {
 		List<AwbNumber> items = announced(2);
 		String bag = newBagCode();
-		send(BAGS, integrator("acme"),
-				closing("c-1", bag, now(), "RO-B-SC", items.get(0).code(), items.get(1).code()));
+		send(BAGS, integrator("acme"), closing("c-1", bag, now(), "RO-B-SC", items.get(0).code(), items.get(1).code()));
 		await().atMost(WAIT)
 			.until(() -> jdbc.sql("SELECT count(*) FROM tracking.bag WHERE code = :code")
 				.param("code", bag)
@@ -239,7 +238,8 @@ class ScanEventsTests {
 
 		await().atMost(WAIT).untilAsserted(() -> {
 			for (AwbNumber number : items) {
-				assertThat(lookup.findByNumber(number).orElseThrow().events()).extracting(TrackedItem.TimelineEvent::type)
+				TrackedItem item = lookup.findByNumber(number).orElseThrow();
+				assertThat(item.events()).extracting(TrackedItem.TimelineEvent::type)
 					.contains(EventType.ARRIVED_AT_SORTING_CENTRE);
 			}
 		});
@@ -263,14 +263,14 @@ class ScanEventsTests {
 				.query(Integer.class)
 				.single() == 1);
 
-		MvcResult result = send(integrator("other"),
-				events(event("n-1", items.get(0).code(), "ARRIVED_AT_SORTING_CENTRE", now(), "RO-B-SC"),
-						bagEvent("d-1", bag, "DELIVERED", now(), "RO-B-SC")));
+		String numberScan = event("n-1", items.get(0).code(), "ARRIVED_AT_SORTING_CENTRE", now(), "RO-B-SC");
+		String bagScan = bagEvent("d-1", bag, "DELIVERED", now(), "RO-B-SC");
 
-		assertThat(fields(problem(result, 400))).containsExactly("events[1].bag");
-		assertThat(send(integrator("acme"), events(bagEvent("a-1", bag, "DELIVERED", now(), "RO-B-SC")))
-			.getResponse()
-			.getStatus()).isEqualTo(202);
+		JsonNode problem = problem(send(integrator("other"), events(numberScan, bagScan)), 400);
+
+		assertThat(fields(problem)).containsExactly("events[1].bag");
+		MvcResult owner = send(integrator("acme"), events(bagEvent("a-1", bag, "DELIVERED", now(), "RO-B-SC")));
+		assertThat(owner.getResponse().getStatus()).isEqualTo(202);
 	}
 
 	@Test

@@ -42,7 +42,7 @@ record BagClosing(EventSource source, UUID sourceEventId, String code, Instant c
 		this(source, sourceEventId, code, closedAt, utcOffsetMinutes, facilityCode, receivedAt, items, null);
 	}
 
-	// Ownership rests on this: every integrator write names its client, nothing else does.
+	// Bag ownership rests on this: integrator writes name their client, nothing else does.
 	static void checkClient(EventSource source, String clientId) {
 		if ((source == EventSource.INTEGRATOR) != (clientId != null)) {
 			throw new IllegalArgumentException("client id " + clientId + " doesn't go with source " + source);

@@ -272,8 +272,7 @@ class BagIngestionTests {
 	}
 
 	private static BagScan bagScan(String code, EventType type, Instant occurredAt, String clientId) {
-		return new BagScan(EventSource.INTEGRATOR, UuidV7.now(), code, type, occurredAt, 120, FACILITY, NOW,
-				clientId);
+		return new BagScan(EventSource.INTEGRATOR, UuidV7.now(), code, type, occurredAt, 120, FACILITY, NOW, clientId);
 	}
 
 	private UUID bagId(String code) {
