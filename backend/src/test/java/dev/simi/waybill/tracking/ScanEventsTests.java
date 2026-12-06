@@ -253,6 +253,27 @@ class ScanEventsTests {
 	}
 
 	@Test
+	void aScanOfAnotherClientsClosedBagIsRefused() throws Exception {
+		List<AwbNumber> items = announced(1);
+		String bag = newBagCode();
+		send(BAGS, integrator("acme"), closing("c-1", bag, now(), "RO-B-SC", items.get(0).code()));
+		await().atMost(WAIT)
+			.until(() -> jdbc.sql("SELECT count(*) FROM tracking.bag WHERE code = :code")
+				.param("code", bag)
+				.query(Integer.class)
+				.single() == 1);
+
+		MvcResult result = send(integrator("other"),
+				events(event("n-1", items.get(0).code(), "ARRIVED_AT_SORTING_CENTRE", now(), "RO-B-SC"),
+						bagEvent("d-1", bag, "DELIVERED", now(), "RO-B-SC")));
+
+		assertThat(fields(problem(result, 400))).containsExactly("events[1].bag");
+		assertThat(send(integrator("acme"), events(bagEvent("a-1", bag, "DELIVERED", now(), "RO-B-SC")))
+			.getResponse()
+			.getStatus()).isEqualTo(202);
+	}
+
+	@Test
 	void theSameClosingAgainIsAcceptedAndAnotherOneConflicts() throws Exception {
 		String bag = newBagCode();
 		String closedAt = now();

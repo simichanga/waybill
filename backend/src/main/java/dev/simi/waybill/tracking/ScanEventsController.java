@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -79,7 +80,7 @@ class ScanEventsController {
 					+ "shows in the lookup shortly after. All or nothing: one invalid scan rejects the request, "
 					+ "and the errors list names it. Retrying a request is safe, scans already taken are "
 					+ "dropped as duplicates. A scan of a bag lands on every item in it, once the bag's "
-					+ "closing has arrived.")
+					+ "closing has arrived, and only from the client that closed it.")
 	@ApiResponse(responseCode = "202", description = "Queued", content = @Content)
 	@ApiResponse(responseCode = "400", description = "Invalid scans, see errors",
 			content = @Content(mediaType = "application/problem+json",
@@ -95,6 +96,7 @@ class ScanEventsController {
 		Instant receivedAt = clock.instant();
 		List<ScanEventsRequest.Event> events = request.events();
 		Map<String, Integer> known = knownFacilities(events.stream().map(ScanEventsRequest.Event::facility).toList());
+		Set<String> othersBags = closedByOthers(events, clientId);
 
 		List<FieldProblem> problems = new ArrayList<>();
 		List<Scan> scans = new ArrayList<>();
@@ -110,6 +112,9 @@ class ScanEventsController {
 			else if (event.bag() != null) {
 				if (event.type().createsItem()) {
 					problems.add(new FieldProblem(at + "type", "a bag scan can't announce or post items"));
+				}
+				if (othersBags.contains(event.bag())) {
+					problems.add(new FieldProblem(at + "bag", "closed by another client"));
 				}
 			}
 			else if (event.number() == null) {
@@ -136,7 +141,7 @@ class ScanEventsController {
 			}
 			else {
 				bagScans.add(new BagScan(EventSource.INTEGRATOR, id, event.bag(), event.type(), occurredAt, offset,
-						event.facility(), receivedAt));
+						event.facility(), receivedAt, clientId));
 			}
 		}
 		if (!problems.isEmpty()) {
@@ -198,7 +203,7 @@ class ScanEventsController {
 		Instant closedAt = request.closedAt().toInstant();
 		BagClosing closing = new BagClosing(EventSource.INTEGRATOR,
 				IntegratorEventIds.of(clientId, request.eventId(), closedAt), request.code(), closedAt, offset,
-				request.facility(), clock.instant(), items);
+				request.facility(), clock.instant(), items, clientId);
 		// Best effort: two different closings racing both get a 202, and the later one
 		// is parked as a conflict. The same closing again is queued anyway, since that
 		// finishes expanding held scans if an earlier attempt stopped part way.
@@ -224,6 +229,16 @@ class ScanEventsController {
 			throw new AccessDeniedException("scans are written by machine clients only");
 		}
 		return clientId;
+	}
+
+	// Checked here so the caller hears about it. Ingestion still parks a scan of a bag
+	// that someone else closes in between.
+	private Set<String> closedByOthers(List<ScanEventsRequest.Event> events, String clientId) {
+		Set<String> codes = events.stream()
+			.map(ScanEventsRequest.Event::bag)
+			.filter(Objects::nonNull)
+			.collect(Collectors.toSet());
+		return codes.isEmpty() ? Set.of() : bags.closedByOthers(codes, clientId);
 	}
 
 	private Map<String, Integer> knownFacilities(List<String> codes) {

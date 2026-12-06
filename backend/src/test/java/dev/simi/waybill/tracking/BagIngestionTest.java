@@ -20,6 +20,7 @@ import dev.simi.waybill.tracking.BagRepository.Held;
 import dev.simi.waybill.tracking.ScanIngestion.IngestionResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
@@ -48,7 +49,7 @@ class BagIngestionTest {
 		AwbNumber item = S10Number.of("ZZ", "10000001", "RO");
 		BagClosing closing = new BagClosing(EventSource.HANDHELD, UuidV7.now(), "TESTBAG1", NOW, 120, null, NOW,
 				List.of(item));
-		BagRef bag = new BagRef(UuidV7.now(), closing.source(), closing.sourceEventId());
+		BagRef bag = new BagRef(UuidV7.now(), closing.source(), closing.sourceEventId(), null);
 		when(bags.find("TESTBAG1")).thenReturn(Optional.empty(), Optional.of(bag));
 		UUID refused = UuidV7.now();
 		UUID fine = UuidV7.now();
@@ -64,6 +65,33 @@ class BagIngestionTest {
 		assertThat(result.expanded().written()).isEqualTo(1);
 		verify(bags, never()).deleteHeld(List.of(refused));
 		verify(bags).deleteHeld(List.of(fine));
+	}
+
+	@Test
+	void aClientScansOnlyItsOwnBagsAndOurSourcesScanAny() {
+		BagRef acmes = new BagRef(UuidV7.now(), EventSource.INTEGRATOR, UuidV7.now(), "acme");
+		BagRef ours = new BagRef(UuidV7.now(), EventSource.HANDHELD, UuidV7.now(), null);
+
+		assertThat(BagIngestion.mayScan(acmes, integratorScan("acme"))).isTrue();
+		assertThat(BagIngestion.mayScan(acmes, integratorScan("other"))).isFalse();
+		assertThat(BagIngestion.mayScan(ours, integratorScan("acme"))).isFalse();
+		assertThat(BagIngestion.mayScan(acmes, bagScan())).isTrue();
+		assertThat(BagIngestion.mayScan(ours, bagScan())).isTrue();
+	}
+
+	@Test
+	void onlyIntegratorEventsCarryAClient() {
+		assertThatThrownBy(() -> new BagScan(EventSource.INTEGRATOR, UuidV7.now(), "TESTBAG1",
+				EventType.ARRIVED_AT_SORTING_CENTRE, NOW, 120, null, NOW))
+			.isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> new BagScan(EventSource.HANDHELD, UuidV7.now(), "TESTBAG1",
+				EventType.ARRIVED_AT_SORTING_CENTRE, NOW, 120, null, NOW, "acme"))
+			.isInstanceOf(IllegalArgumentException.class);
+	}
+
+	private static BagScan integratorScan(String clientId) {
+		return new BagScan(EventSource.INTEGRATOR, UuidV7.now(), "TESTBAG1", EventType.ARRIVED_AT_SORTING_CENTRE, NOW,
+				120, null, NOW, clientId);
 	}
 
 	private static BagScan bagScan() {

@@ -245,7 +245,9 @@ class RabbitScanConsumer {
 
 		UNWRITABLE("unwritable", "refused by the database"),
 
-		BAG_CONFLICT("bag-conflict", "another closing already used this bag code");
+		BAG_CONFLICT("bag-conflict", "another closing already used this bag code"),
+
+		NOT_BAG_OWNER("not-bag-owner", "the bag was closed by another client");
 
 		final String header;
 

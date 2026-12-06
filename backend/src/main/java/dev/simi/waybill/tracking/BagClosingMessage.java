@@ -10,14 +10,14 @@ import java.util.UUID;
  * would only add a way to lose part of it.
  */
 record BagClosingMessage(String source, UUID sourceEventId, String code, Instant closedAt, Integer utcOffsetMinutes,
-		String facility, Instant receivedAt, List<String> items) {
+		String facility, Instant receivedAt, List<String> items, String client) {
 
 	static final String TYPE = "tracking.bag.closing.v1";
 
 	static BagClosingMessage of(BagClosing closing) {
 		return new BagClosingMessage(closing.source().name(), closing.sourceEventId(), closing.code(),
 				closing.closedAt(), closing.utcOffsetMinutes(), closing.facilityCode(), closing.receivedAt(),
-				closing.items().stream().map(AwbNumber::code).toList());
+				closing.items().stream().map(AwbNumber::code).toList(), closing.clientId());
 	}
 
 	/**
@@ -30,7 +30,7 @@ record BagClosingMessage(String source, UUID sourceEventId, String code, Instant
 					"source, sourceEventId, code, closedAt, utcOffsetMinutes, receivedAt and items are required");
 		}
 		return new BagClosing(EventSource.valueOf(source), sourceEventId, code, closedAt, utcOffsetMinutes, facility,
-				receivedAt, items.stream().map(AwbNumber::parse).toList());
+				receivedAt, items.stream().map(AwbNumber::parse).toList(), client);
 	}
 
 }

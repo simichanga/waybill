@@ -93,6 +93,7 @@ backend/src/main/resources/
     V1__tracking_schema.sql       the tracking schema, ensure_partitions
     V2__tracking_ingestion.sql    late_event, device_occurred_at
     V3__tracking_bags.sql         bag, bag_item, held_bag_scan, late_event.bag_id
+    V4__tracking_bag_owner.sql    client_id on bag and held_bag_scan
 backend/src/generated/java/       jOOQ's classes (dev.simi.waybill.jooq), committed, see "Migrations"
 backend/src/dev/db/seed/          dev data (R__ scripts), mounted by compose, never in the jar
 backend/src/test/java/dev/simi/waybill/
@@ -359,13 +360,14 @@ is left to do:
 A scan the consumer can never write as sent lands on `tracking.scans.dead`
 (architecture.md, "Queue"), and `tracking_ingest_parked_total` counts it.
 Bag closings and bag scans land on `tracking.bags.dead` the same way and
-go back to `tracking.bags.ingest`; a `bag-conflict` closing is not
-replayed but taken up with its sender. To deal with one:
+go back to `tracking.bags.ingest`; a `bag-conflict` closing or a
+`not-bag-owner` scan is not replayed but taken up with its sender. To deal with one:
 
 1. Open the queue in the RabbitMQ UI (`127.0.0.1:15672`, Queues,
    `tracking.scans.dead`) and use Get messages with "Nack message requeue
    true" to read them without taking them off. `x-awb-park-reason` says
-   why (`malformed`, `unknown-facility`, `unwritable`, `bag-conflict`) and
+   why (`malformed`, `unknown-facility`, `unwritable`, `bag-conflict`,
+   `not-bag-owner`) and
    `x-awb-park-detail` gives the error.
 2. Fix the cause: add the missing facility, create the missing partition,
    or for a malformed scan ask its sender for a corrected one. A malformed

@@ -101,6 +101,11 @@ public class HeldBagScan extends TableImpl<HeldBagScanRecord> {
      */
     public final TableField<HeldBagScanRecord, Short> SOURCE = createField(DSL.name("source"), SQLDataType.SMALLINT.nullable(false), this, "");
 
+    /**
+     * The column <code>tracking.held_bag_scan.client_id</code>.
+     */
+    public final TableField<HeldBagScanRecord, String> CLIENT_ID = createField(DSL.name("client_id"), SQLDataType.CLOB, this, "");
+
     private HeldBagScan(Name alias, Table<HeldBagScanRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

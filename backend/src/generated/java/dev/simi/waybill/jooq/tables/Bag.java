@@ -99,6 +99,11 @@ public class Bag extends TableImpl<BagRecord> {
      */
     public final TableField<BagRecord, Short> SOURCE = createField(DSL.name("source"), SQLDataType.SMALLINT.nullable(false), this, "");
 
+    /**
+     * The column <code>tracking.bag.client_id</code>.
+     */
+    public final TableField<BagRecord, String> CLIENT_ID = createField(DSL.name("client_id"), SQLDataType.CLOB, this, "");
+
     private Bag(Name alias, Table<BagRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

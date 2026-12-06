@@ -9,10 +9,11 @@ import java.util.UUID;
 /**
  * A bag sealed with the items in it, already validated for shape. The code is used once;
  * the manifest never changes after this. {@code facilityCode} is where it was closed,
- * null where the place isn't ours.
+ * null where the place isn't ours. {@code clientId} is the API client that closed it,
+ * which then owns the bag, null from our own sources.
  */
 record BagClosing(EventSource source, UUID sourceEventId, String code, Instant closedAt, int utcOffsetMinutes,
-		String facilityCode, Instant receivedAt, List<AwbNumber> items) {
+		String facilityCode, Instant receivedAt, List<AwbNumber> items, String clientId) {
 
 	/** Several times the largest platform bag, small enough to write in one statement. */
 	static final int MAX_ITEMS = 10_000;
@@ -32,6 +33,20 @@ record BagClosing(EventSource source, UUID sourceEventId, String code, Instant c
 			throw new IllegalArgumentException("a bag holds 1 to " + MAX_ITEMS + " items, got " + items.size());
 		}
 		Scan.checkOffset(utcOffsetMinutes);
+		checkClient(source, clientId);
+	}
+
+	/** A closing from one of our own sources. */
+	BagClosing(EventSource source, UUID sourceEventId, String code, Instant closedAt, int utcOffsetMinutes,
+			String facilityCode, Instant receivedAt, List<AwbNumber> items) {
+		this(source, sourceEventId, code, closedAt, utcOffsetMinutes, facilityCode, receivedAt, items, null);
+	}
+
+	// Ownership rests on this: every integrator write names its client, nothing else does.
+	static void checkClient(EventSource source, String clientId) {
+		if ((source == EventSource.INTEGRATOR) != (clientId != null)) {
+			throw new IllegalArgumentException("client id " + clientId + " doesn't go with source " + source);
+		}
 	}
 
 	/**
